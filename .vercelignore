@@ -1,0 +1,11 @@
+# Nothing personal leaves this computer with a deployment.
+data
+backups
+docs
+supabase
+*.zip
+.env*
+*.test.ts
+scripts
+.claude
+.impeccable

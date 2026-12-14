@@ -1,0 +1,23 @@
+node_modules/
+.next/
+out/
+build/
+.env
+.env.local
+.env.*.local
+.DS_Store
+*.log
+/data/
+/backups/
+*.zip
+.vercel/
+.env.*
+!.env.example
+
+
+# Local tool files and private site notes
+.claude/
+.impeccable/
+docs/INTERNAL_LINKING_*.md
+*.tsbuildinfo
+!.env.example

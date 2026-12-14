@@ -1,0 +1,104 @@
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/hone-wordmark-white.svg">
+    <img src="docs/brand/hone-wordmark-black.svg" alt="H'ONE" height="48">
+  </picture>
+</p>
+
+# H One SEO Dashboard
+
+Formerly "Personal AI SEO Studio"; the documents in `docs/` still use that name.
+
+A free-first, personal SEO workspace. It runs on your own computer or privately on Vercel: manage websites, keywords, article ideas, and editorial statuses, and see real Google Search Console data for sites you own. No paid services.
+
+> **Important:** The `example.com` site shows illustrative demo metrics. Your own sites only ever show data synced from Google Search Console ([setup](docs/GOOGLE_SETUP.md)). Nothing is connected yet to GA4, Bing Webmaster Tools, a crawler, or an AI provider. Do not use the demo numbers as website performance data.
+
+## What is included
+
+- `app/` — Next.js App Router entry and responsive styling.
+- `components/` — workspace UI, shared pieces, and the logo.
+- `lib/workspace.ts` — data types, validation, backup parsing, and CSV import, with tests beside it.
+- `lib/search-console.ts`, `lib/server/` — Search Console sync, Google sign-in, owner login, and SQLite/Turso storage.
+- `docs/GOOGLE_SETUP.md` — how to connect Google Search Console (Indonesian).
+- `docs/DEPLOY_VERCEL.md` — how to put the dashboard online (Indonesian).
+- `docs/PRD.md` — product requirements and acceptance criteria.
+- `docs/SYSTEM_ARCHITECTURE.md` — application and integration architecture.
+- `docs/DATABASE_SCHEMA.md` — proposed relational data model.
+- `docs/IMPLEMENTATION_PLAN.md` — staged engineering backlog.
+- `docs/ANTIGRAVITY_PROMPT.md` — operating instructions for the coding agent.
+- `docs/REFERENCE_LINKS.md` — official technical references checked for this starter.
+- `RUN_WINDOWS.md` — Windows 11 setup instructions.
+- `supabase/migrations/0001_initial_schema.sql` — proposed Supabase Postgres schema with row-level security.
+
+## Requirements
+
+- Node.js **22.18 or newer** (TypeScript tests and scripts without a build step).
+- npm 10+ recommended.
+- Windows 11, macOS, or Linux.
+
+## Run locally
+
+For Windows-specific steps, see [`RUN_WINDOWS.md`](RUN_WINDOWS.md).
+
+1. Extract this folder.
+2. Open the folder in Antigravity (or VS Code).
+3. Open a terminal in the project root.
+4. Run:
+
+```bash
+npm install
+npm run dev
+```
+
+5. Open `http://localhost:3000`.
+
+If PowerShell blocks `npm`, use a terminal profile that permits local development scripts or run the commands from Git Bash / Windows Terminal.
+
+## First test
+
+1. Open **Website** and add a website you own or are authorised to manage.
+2. Open **Keyword** and add 3–5 target keywords.
+3. Open **Konten** and create an article idea.
+4. Change its status through Ide → Riset → Draf → Review → Siap terbit → Terbit as work progresses.
+5. Open **Kalender** to inspect its due date.
+6. Use **Unduh cadangan** to download your workspace JSON, and **Pengaturan → Pulihkan cadangan** to load it again.
+
+Keywords and articles belong to the active website. **Impor CSV** accepts the columns Keyword, Intent, Cluster, and Priority, or a Search Console query export (only the query text is imported).
+
+The `example.com` entry is a demo. Add your own site, then connect it in **Pengaturan**.
+
+## Data storage and backup
+
+Everything (websites, keywords, articles, Search Console data, and the encrypted Google token) lives in one SQLite database: `data/seo.db` on this computer, or Turso when `TURSO_DATABASE_URL` is set.
+
+- The JSON backup covers websites, keywords, and articles. To back up the rest, copy `data/` while the server is stopped.
+- Data that older versions kept in the browser moves to the database the first time the dashboard opens. The browser copy is left as it was.
+- On `localhost` there is no login and the server only accepts connections from this computer. Anywhere else, only the Google account in `OWNER_EMAIL` can sign in.
+
+To put it online, see [`docs/DEPLOY_VERCEL.md`](docs/DEPLOY_VERCEL.md) (Indonesian).
+
+## Cost policy
+
+The project is designed around free tiers, not a promise that every service will always be free. The local MVP costs nothing beyond the computer and internet connection. Google API use has quotas; Supabase Free may pause inactive projects; and Vercel Hobby is restricted to personal/non-commercial use under Vercel's terms. Review provider terms before using the app for commercial work.
+
+## Current scope boundaries
+
+Not implemented yet:
+
+- GA4 Data API integration.
+- AI content brief generation or AI drafting.
+- Keyword search volume / difficulty providers.
+- Automated site crawler.
+- Backlink provider synchronisation.
+- AI answer visibility measurements.
+- Automatic publishing.
+
+No automatic backlink exchange and no automatic publishing are planned. Human editorial approval must remain mandatory.
+
+## Recommended next action
+
+Connect Search Console with `docs/GOOGLE_SETUP.md` and compare the totals with Google's own report. After that, Phase 2 in `docs/IMPLEMENTATION_PLAN.md`.
+
+## License
+
+MIT, see [`LICENSE`](LICENSE). The H'ONE name and logo are not covered by the licence.
