@@ -13,6 +13,8 @@ A free-first, personal SEO workspace. It runs on your own computer or privately 
 
 > **Important:** The `example.com` site shows illustrative demo metrics. Your own sites only ever show data synced from Google Search Console ([setup](docs/GOOGLE_SETUP.md)). Nothing is connected yet to GA4, Bing Webmaster Tools, a crawler, or an AI provider. Do not use the demo numbers as website performance data.
 
+**Demo:** https://hone-seo-demo.vercel.app — sample data only, nothing is saved.
+
 ## What is included
 
 - `app/` — Next.js App Router entry and responsive styling.
@@ -73,7 +75,7 @@ Everything (websites, keywords, articles, Search Console data, and the encrypted
 
 - The JSON backup covers websites, keywords, and articles. To back up the rest, copy `data/` while the server is stopped.
 - Data that older versions kept in the browser moves to the database the first time the dashboard opens. The browser copy is left as it was.
-- On `localhost` there is no login and the server only accepts connections from this computer. Anywhere else, only the Google account in `OWNER_EMAIL` can sign in.
+- With `npm run dev` on `localhost` there is no login and the server only accepts connections from this computer. A production build (`npm start`, Vercel or any other host) always asks for login, and only the Google account in `OWNER_EMAIL` can sign in.
 
 To put it online, see [`docs/DEPLOY_VERCEL.md`](docs/DEPLOY_VERCEL.md) (Indonesian).
 

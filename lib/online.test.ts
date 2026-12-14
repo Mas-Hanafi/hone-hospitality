@@ -80,3 +80,11 @@ test("a stale device cannot overwrite newer work", async () => {
   assert.equal(await writeWorkspace("terlambat", 1), null);
   assert.deepEqual(await readWorkspace(), { data: "b", version: 2 });
 });
+
+test("a production build on a self-hosted server asks for login, whatever its address", () => {
+  delete process.env.VERCEL;
+  delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  Object.assign(process.env, { NODE_ENV: "production" });
+  try { assert.equal(loginRequired(), true); }
+  finally { delete (process.env as Record<string, string | undefined>).NODE_ENV; }
+});

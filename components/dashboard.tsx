@@ -23,17 +23,17 @@ async function load(): Promise<SavedWorkspace> {
   }
 }
 
-export default function Dashboard({ canSignOut }: { canSignOut: boolean }) {
+export default function Dashboard({ canSignOut, demo = false }: { canSignOut: boolean; demo?: boolean }) {
   const [initial, setInitial] = useState<SavedWorkspace | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let cancelled = false;
-    load().then((found) => { if (!cancelled) setInitial(found); }, (e) => { if (!cancelled) setError(messageOf(e)); });
+    (demo ? Promise.resolve({ data: createSeed(), version: 0 }) : load()).then((found) => { if (!cancelled) setInitial(found); }, (e) => { if (!cancelled) setError(messageOf(e)); });
     return () => { cancelled = true; };
-  }, [attempt]);
+  }, [attempt, demo]);
 
-  if (initial) return <Workspace initial={initial} canSignOut={canSignOut}/>;
+  if (initial) return <Workspace initial={initial} canSignOut={canSignOut} demo={demo}/>;
   if (!error) return loading();
   return <div className="loading-screen"><div className="empty-state" role="alert"><strong>Data gagal dimuat</strong><span>{error}</span><button className="button button-primary" onClick={() => { setError(""); setAttempt((n) => n + 1); }}>Coba lagi</button></div></div>;
 }

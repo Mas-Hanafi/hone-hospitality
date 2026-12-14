@@ -5,8 +5,11 @@ import { redirectUri } from "./google.ts";
 export const SESSION_COOKIE = "__Host-session";
 export const SESSION_SECONDS = 30 * 24 * 60 * 60;
 
-/** Only a dashboard on localhost works without signing in. Anything on Vercel needs it, whatever else is configured. */
-export function loginRequired() { return Boolean(process.env.VERCEL) || new URL(redirectUri()).hostname !== "localhost"; }
+/**
+ * Only the development server on localhost works without signing in. A production build asks for it wherever it runs,
+ * because behind a proxy the Host header says nothing about who is connecting.
+ */
+export function loginRequired() { return Boolean(process.env.VERCEL) || process.env.NODE_ENV === "production" || new URL(redirectUri()).hostname !== "localhost"; }
 
 /**
  * Nothing is stored on the server: the cookie is its expiry time plus a signature. Changing OWNER_EMAIL or the Google

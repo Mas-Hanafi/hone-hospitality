@@ -6,6 +6,8 @@ import { isSignedIn, loginRequired, SESSION_COOKIE } from "@/lib/server/session"
 
 export default async function Home({ searchParams }: PageProps<"/">) {
   const session = (await cookies()).get(SESSION_COOKIE)?.value;
+  // The public demo has no database and no keys, so there is nothing to sign in to.
+  if (process.env.DEMO_MODE) return <Dashboard canSignOut={false} demo/>;
   if (isSignedIn(session)) return <Dashboard canSignOut={loginRequired()}/>;
 
   const { google } = await searchParams;

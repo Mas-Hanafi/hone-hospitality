@@ -47,7 +47,7 @@ function showFieldError(form: HTMLFormElement, name: string, message: string) {
   input.addEventListener("input", () => input.setCustomValidity(""), { once: true });
 }
 
-export default function Workspace({ initial, canSignOut }: { initial: SavedWorkspace; canSignOut: boolean }) {
+export default function Workspace({ initial, canSignOut, demo }: { initial: SavedWorkspace; canSignOut: boolean; demo: boolean }) {
   const [data, setData] = useState<AppData>(initial.data);
   // Set when Google sends the browser back after sign-in.
   const [googleResult] = useState(() => new URLSearchParams(location.search).get("google"));
@@ -74,7 +74,7 @@ export default function Workspace({ initial, canSignOut }: { initial: SavedWorks
   // Pick up changes made on another device or tab when the owner comes back to this one.
   useEffect(() => {
     async function refresh() {
-      if (document.visibilityState !== "visible" || unsaved.current) return;
+      if (demo || document.visibilityState !== "visible" || unsaved.current) return;
       const before = version.current;
       const latest = await fetchWorkspace().catch(() => null);
       if (!latest || latest.version === before || unsaved.current || version.current !== before) return;
@@ -85,7 +85,7 @@ export default function Workspace({ initial, canSignOut }: { initial: SavedWorks
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("beforeunload", warn);
     return () => { document.removeEventListener("visibilitychange", refresh); window.removeEventListener("beforeunload", warn); };
-  }, []);
+  }, [demo]);
 
   const currentSite = data.sites.find((s) => s.id === data.activeSiteId) ?? data.sites[0];
   const isDemo = currentSite.domain === DEMO_DOMAIN;
@@ -112,6 +112,7 @@ export default function Workspace({ initial, canSignOut }: { initial: SavedWorks
   /** Shows the change at once and stores it after any save still under way. Every save holds the whole workspace, so only the newest is sent. */
   function save(next: AppData, message: string) {
     setData(next);
+    if (demo) return notify(message); // Kept in this tab only.
     unsaved.current = next;
     saving.current = saving.current.then(async () => {
       if (unsaved.current !== next) return;
@@ -245,6 +246,7 @@ export default function Workspace({ initial, canSignOut }: { initial: SavedWorks
       <main className="main-area">
         <div className="mobile-bar"><button className="icon-button" onClick={() => setMobileNav(true)} aria-label="Buka menu" aria-expanded={mobileNav}><Menu size={20}/></button><BrandLockup/></div>
         <div className="page-content">
+          {demo && <div className="notice"><Info size={18}/><div><strong>Mode demo</strong><span>Semua data di sini contoh. Perubahan hilang saat halaman dimuat ulang.</span></div><a className="button button-secondary" href="https://github.com/Mas-Hanafi/hone-seo-dashboard">Kode sumber</a></div>}
           {saveError && <div className="notice" role="alert"><AlertTriangle size={18}/><div><strong>Perubahan terakhir belum tersimpan</strong><span>{saveError} Jangan tutup halaman ini dulu.</span></div><button className="button button-secondary" onClick={() => save(data, "Perubahan tersimpan.")}>Simpan lagi</button></div>}
           {active === "overview" && <>
             <PageHeading title={currentSite.domain} subtitle="Performa di Google dan pekerjaan konten berikutnya." action={newArticle}/>
@@ -306,7 +308,7 @@ export default function Workspace({ initial, canSignOut }: { initial: SavedWorks
           {active === "settings" && <>
             <PageHeading title="Pengaturan" subtitle="Sumber data dan cadangan."/>
             <div className="two-columns">
-              <section className="panel"><PanelHeading title="Sumber data" note={`Untuk ${currentSite.domain}`}/><SearchConsoleSettings site={currentSite} notify={notify} onChoose={chooseProperty} onSynced={() => go("overview")}/><IntegrationRow name="Google Analytics 4" detail="Sesi, interaksi, halaman masuk" state="Direncanakan"/><IntegrationRow name="Bing Webmaster Tools" detail="Performa pencarian dan backlink" state="Direncanakan"/><IntegrationRow name="Penyedia AI" detail="Bantuan brief dan penulisan" state="Direncanakan"/></section>
+              <section className="panel"><PanelHeading title="Sumber data" note={`Untuk ${currentSite.domain}`}/>{demo ? <IntegrationRow name="Google Search Console" detail="Tersambung di versi yang Anda pasang sendiri" state="Tidak di demo"/> : <SearchConsoleSettings site={currentSite} notify={notify} onChoose={chooseProperty} onSynced={() => go("overview")}/>}<IntegrationRow name="Google Analytics 4" detail="Sesi, interaksi, halaman masuk" state="Direncanakan"/><IntegrationRow name="Bing Webmaster Tools" detail="Performa pencarian dan backlink" state="Direncanakan"/><IntegrationRow name="Penyedia AI" detail="Bantuan brief dan penulisan" state="Direncanakan"/></section>
               <section className="panel"><PanelHeading title="Data & cadangan" note="Website, keyword, dan artikel. Tidak termasuk data Search Console."/>
                 <div className="setting-row"><div><strong>Unduh cadangan</strong><span>Semua data dalam satu file JSON.</span></div><button className="button button-secondary" onClick={exportData}><Download size={15}/> Unduh</button></div>
                 <div className="setting-row"><div><strong>Pulihkan cadangan</strong><span>Mengganti semua data dengan isi file.</span></div><button className="button button-secondary" onClick={() => backupInput.current?.click()}><Upload size={15}/> Pulihkan</button><input ref={backupInput} type="file" accept=".json,application/json" hidden onChange={restoreBackup}/></div>
