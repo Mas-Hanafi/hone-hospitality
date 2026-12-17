@@ -4,15 +4,8 @@ import { useState } from "react";
 import { AlertTriangle, Check, FilePlus2, FolderKanban, Link2, Pencil, Sparkles, Trash2 } from "lucide-react";
 import { EmptyState, PanelHeading } from "@/components/ui";
 import { buildUrlMap, suggestKeywordClusters, type ClusterSuggestion } from "@/lib/content";
+import { INTENT_LABELS, PRIORITY_LABELS, useLocale } from "@/lib/i18n";
 import type { Article, Keyword } from "@/lib/workspace";
-
-const INTENT_LABELS: Record<Keyword["intent"], string> = {
-  Informational: "Informasional",
-  Commercial: "Komersial",
-  Transactional: "Transaksional",
-  Navigational: "Navigasional",
-};
-const PRIORITY_LABELS: Record<Keyword["priority"], string> = { High: "Tinggi", Medium: "Sedang", Low: "Rendah" };
 
 type Tab = "list" | "clusters" | "urlmap";
 
@@ -33,21 +26,25 @@ export function KeywordIntelligence({
   onCreateArticleFromKeyword: (seed: { title: string; keyword: string; intent: Keyword["intent"]; cluster: string; targetUrl?: string }) => void;
   onOpenArticle: (article: Article) => void;
 }) {
+  const { locale, t } = useLocale();
+  const intentLabels = INTENT_LABELS[locale];
+  const priorityLabels = PRIORITY_LABELS[locale];
+  const uncategorizedLabel = t("Uncategorized", "Tanpa topik");
+
   const [tab, setTab] = useState<Tab>("list");
   const [suggestions, setSuggestions] = useState<ClusterSuggestion[] | null>(null);
 
   const urlMap = buildUrlMap(keywords, articles);
 
-  // Group keywords by cluster name
   const clusterGroups = [...keywords.reduce((map, k) => {
-    const name = k.cluster && k.cluster !== "Uncategorized" ? k.cluster : "Tanpa topik";
+    const name = k.cluster && k.cluster !== "Uncategorized" ? k.cluster : uncategorizedLabel;
     const list = map.get(name) ?? [];
     list.push(k);
     map.set(name, list);
     return map;
   }, new Map<string, Keyword[]>()).entries()].sort(([a, listA], [b, listB]) => {
-    if (a === "Tanpa topik") return 1;
-    if (b === "Tanpa topik") return -1;
+    if (a === uncategorizedLabel) return 1;
+    if (b === uncategorizedLabel) return -1;
     return listB.length - listA.length || a.localeCompare(b);
   });
 
@@ -63,20 +60,20 @@ export function KeywordIntelligence({
 
   return <>
     <div className="subtab-bar">
-      <div className="segmented" role="tablist" aria-label="Tampilan keyword">
-        <button type="button" role="tab" aria-selected={tab === "list"} onClick={() => setTab("list")}>Daftar ({keywords.length})</button>
-        <button type="button" role="tab" aria-selected={tab === "clusters"} onClick={() => setTab("clusters")}>Cluster ({clusterGroups.length})</button>
+      <div className="segmented" role="tablist" aria-label={t("Keyword views", "Tampilan keyword")}>
+        <button type="button" role="tab" aria-selected={tab === "list"} onClick={() => setTab("list")}>{t("List", "Daftar")} ({keywords.length})</button>
+        <button type="button" role="tab" aria-selected={tab === "clusters"} onClick={() => setTab("clusters")}>{t("Clusters", "Cluster")} ({clusterGroups.length})</button>
         <button type="button" role="tab" aria-selected={tab === "urlmap"} onClick={() => setTab("urlmap")}>
-          Peta URL ({urlMap.entries.length}){urlMap.warnings.length > 0 && ` · ${urlMap.warnings.length} peringatan`}
+          {t("URL Map", "Peta URL")} ({urlMap.entries.length}){urlMap.warnings.length > 0 && ` · ${urlMap.warnings.length} ${t("warnings", "peringatan")}`}
         </button>
       </div>
       {tab === "clusters" && keywords.length > 1 && (
         <div className="heading-actions">
           <button type="button" className="button button-secondary" onClick={() => runAutoCluster(false)}>
-            <Sparkles size={15} aria-hidden="true"/> Sarankan cluster (yang belum bertopik)
+            <Sparkles size={15} aria-hidden="true"/> {t("Suggest clusters (uncategorized)", "Sarankan cluster (yang belum bertopik)")}
           </button>
           <button type="button" className="button button-secondary" onClick={() => runAutoCluster(true)}>
-            <FolderKanban size={15} aria-hidden="true"/> Cek semua keyword
+            <FolderKanban size={15} aria-hidden="true"/> {t("Check all keywords", "Cek semua keyword")}
           </button>
         </div>
       )}
@@ -89,35 +86,35 @@ export function KeywordIntelligence({
             <table className="keyword-table">
               <thead>
                 <tr>
-                  <th>Keyword</th>
-                  <th>Maksud pencarian</th>
-                  <th>Topik / Cluster</th>
-                  <th>URL target</th>
-                  <th>Prioritas</th>
-                  <th><span className="sr-only">Tindakan</span></th>
+                  <th>{t("Keyword", "Keyword")}</th>
+                  <th>{t("Search intent", "Maksud pencarian")}</th>
+                  <th>{t("Topic / Cluster", "Topik / Cluster")}</th>
+                  <th>{t("Target URL", "URL target")}</th>
+                  <th>{t("Priority", "Prioritas")}</th>
+                  <th><span className="sr-only">{t("Actions", "Tindakan")}</span></th>
                 </tr>
               </thead>
               <tbody>
                 {keywords.map((k) => (
                   <tr key={k.id}>
                     <td><strong>{k.term}</strong></td>
-                    <td>{INTENT_LABELS[k.intent]}</td>
-                    <td>{k.cluster === "Uncategorized" ? "Tanpa topik" : k.cluster}</td>
-                    <td>{k.targetUrl ? <code className="url-chip">{k.targetUrl}</code> : <span className="muted-text">Belum dipetakan</span>}</td>
-                    <td><span className={`priority-${k.priority.toLowerCase()}`}>{PRIORITY_LABELS[k.priority]}</span></td>
+                    <td>{intentLabels[k.intent]}</td>
+                    <td>{k.cluster === "Uncategorized" ? uncategorizedLabel : k.cluster}</td>
+                    <td>{k.targetUrl ? <code className="url-chip">{k.targetUrl}</code> : <span className="muted-text">{t("Unmapped", "Belum dipetakan")}</span>}</td>
+                    <td><span className={`priority-${k.priority.toLowerCase()}`}>{priorityLabels[k.priority]}</span></td>
                     <td>
                       <div className="row-actions">
                         <button
                           type="button"
                           className="icon-button"
                           onClick={() => onCreateArticleFromKeyword({ title: k.term[0].toUpperCase() + k.term.slice(1), keyword: k.term, intent: k.intent, cluster: k.cluster, targetUrl: k.targetUrl })}
-                          title="Buat artikel & brief dari keyword ini"
-                          aria-label={`Buat artikel dari ${k.term}`}
+                          title={t("Create article & brief from this keyword", "Buat artikel & brief dari keyword ini")}
+                          aria-label={`${t("Create article from", "Buat artikel dari")} ${k.term}`}
                         >
                           <FilePlus2 size={16}/>
                         </button>
-                        <button type="button" className="icon-button" onClick={() => onEditKeyword(k)} title="Ubah keyword" aria-label={`Ubah ${k.term}`}><Pencil size={16}/></button>
-                        <button type="button" className="icon-button row-delete" onClick={() => onDeleteKeyword(k)} title="Hapus keyword" aria-label={`Hapus ${k.term}`}><Trash2 size={16}/></button>
+                        <button type="button" className="icon-button" onClick={() => onEditKeyword(k)} title={t("Edit keyword", "Ubah keyword")} aria-label={`${t("Edit", "Ubah")} ${k.term}`}><Pencil size={16}/></button>
+                        <button type="button" className="icon-button row-delete" onClick={() => onDeleteKeyword(k)} title={t("Delete keyword", "Hapus keyword")} aria-label={`${t("Delete", "Hapus")} ${k.term}`}><Trash2 size={16}/></button>
                       </div>
                     </td>
                   </tr>
@@ -126,7 +123,7 @@ export function KeywordIntelligence({
             </table>
           </div>
         ) : (
-          <EmptyState title="Belum ada keyword" text="Isi formulir di atas, atau impor CSV dengan kolom Keyword, Intent, Cluster, Priority, dan Target URL."/>
+          <EmptyState title={t("No keywords yet", "Belum ada keyword")} text={t("Fill in the form above, or import a CSV with Keyword, Intent, Cluster, Priority, and Target URL columns.", "Isi formulir di atas, atau impor CSV dengan kolom Keyword, Intent, Cluster, Priority, dan Target URL.")}/>
         )}
       </section>
     )}
@@ -135,19 +132,19 @@ export function KeywordIntelligence({
       {suggestions !== null && (
         <section className="panel cluster-preview" aria-live="polite">
           <PanelHeading
-            title="Saran pengelompokan lokal (aturan kata kunci)"
-            note={suggestions.length ? `${suggestions.length} keyword bisa dikelompokkan. Periksa dulu sebelum diterapkan.` : "Tidak ada pengelompokan baru yang ditemukan dari kata kunci yang sama."}
+            title={t("Local clustering suggestions (rule-based)", "Saran pengelompokan lokal (aturan kata kunci)")}
+            note={suggestions.length ? t(`${suggestions.length} keywords can be grouped. Review before applying.`, `${suggestions.length} keyword bisa dikelompokkan. Periksa dulu sebelum diterapkan.`) : t("No new shared-token clusters found.", "Tidak ada pengelompokan baru yang ditemukan dari kata kunci yang sama.")}
           />
           {suggestions.length > 0 && (
             <>
               <div className="table-wrap" style={{ marginTop: 12 }}>
                 <table>
-                  <thead><tr><th>Keyword</th><th>Topik saat ini</th><th>Saran cluster</th><th>Kata penghubung</th></tr></thead>
+                  <thead><tr><th>Keyword</th><th>{t("Current topic", "Topik saat ini")}</th><th>{t("Suggested cluster", "Saran cluster")}</th><th>{t("Matched token", "Kata penghubung")}</th></tr></thead>
                   <tbody>
                     {suggestions.map((s) => (
                       <tr key={s.keywordId}>
                         <td><strong>{s.term}</strong></td>
-                        <td>{s.currentCluster === "Uncategorized" ? "Tanpa topik" : s.currentCluster}</td>
+                        <td>{s.currentCluster === "Uncategorized" ? uncategorizedLabel : s.currentCluster}</td>
                         <td><span className="tag tag-good">{s.suggestedCluster}</span></td>
                         <td><code>{s.matchedToken}</code></td>
                       </tr>
@@ -156,14 +153,14 @@ export function KeywordIntelligence({
                 </table>
               </div>
               <div className="modal-actions" style={{ marginTop: 14 }}>
-                <button type="button" className="button button-secondary" onClick={() => setSuggestions(null)}>Batal</button>
-                <button type="button" className="button button-primary" onClick={applySuggestions}><Check size={15} aria-hidden="true"/> Terapkan {suggestions.length} saran</button>
+                <button type="button" className="button button-secondary" onClick={() => setSuggestions(null)}>{t("Cancel", "Batal")}</button>
+                <button type="button" className="button button-primary" onClick={applySuggestions}><Check size={15} aria-hidden="true"/> {t(`Apply ${suggestions.length} suggestions`, `Terapkan ${suggestions.length} saran`)}</button>
               </div>
             </>
           )}
           {!suggestions.length && (
             <div className="modal-actions" style={{ marginTop: 10 }}>
-              <button type="button" className="button button-secondary" onClick={() => setSuggestions(null)}>Tutup</button>
+              <button type="button" className="button button-secondary" onClick={() => setSuggestions(null)}>{t("Close", "Tutup")}</button>
             </div>
           )}
         </section>
@@ -179,27 +176,27 @@ export function KeywordIntelligence({
                 <div className="panel-heading">
                   <div>
                     <h2>{name}</h2>
-                    <p>{items.length} keyword · {mappedUrls.length} URL target</p>
+                    <p>{items.length} {t("keywords", "keyword")} · {mappedUrls.length} {t("target URLs", "URL target")}</p>
                   </div>
                   <button
                     type="button"
                     className="button button-secondary"
                     onClick={() => onCreateArticleFromKeyword({
-                      title: name === "Tanpa topik" ? lead.term : `Panduan ${name}`,
+                      title: name === uncategorizedLabel ? lead.term : t(`${name} Guide`, `Panduan ${name}`),
                       keyword: lead.term,
                       intent: lead.intent,
-                      cluster: name === "Tanpa topik" ? "Uncategorized" : name,
+                      cluster: name === uncategorizedLabel ? "Uncategorized" : name,
                       targetUrl: lead.targetUrl,
                     })}
                   >
-                    <FilePlus2 size={15} aria-hidden="true"/> Buat brief
+                    <FilePlus2 size={15} aria-hidden="true"/> {t("Create brief", "Buat brief")}
                   </button>
                 </div>
                 <ul className="cluster-terms">
                   {items.map((k) => (
                     <li key={k.id}>
-                      <span><strong>{k.term}</strong> <small className="muted-text">· {INTENT_LABELS[k.intent]}</small></span>
-                      <span className={`priority-${k.priority.toLowerCase()}`}>{PRIORITY_LABELS[k.priority]}</span>
+                      <span><strong>{k.term}</strong> <small className="muted-text">· {intentLabels[k.intent]}</small></span>
+                      <span className={`priority-${k.priority.toLowerCase()}`}>{priorityLabels[k.priority]}</span>
                     </li>
                   ))}
                 </ul>
@@ -208,7 +205,7 @@ export function KeywordIntelligence({
           })}
         </div>
       ) : (
-        <section className="panel"><EmptyState title="Belum ada cluster" text="Tambahkan keyword dulu untuk mulai mengelompokkan topik."/></section>
+        <section className="panel"><EmptyState title={t("No clusters yet", "Belum ada cluster")} text={t("Add keywords first to start grouping topics.", "Tambahkan keyword dulu untuk mulai mengelompokkan topik.")}/></section>
       )}
     </>}
 
@@ -217,7 +214,7 @@ export function KeywordIntelligence({
         <div className="notice" role="alert">
           <AlertTriangle size={18} aria-hidden="true"/>
           <div>
-            <strong>{urlMap.warnings.length} potensi kanibalisasi ditemukan</strong>
+            <strong>{t(`${urlMap.warnings.length} potential cannibalization warning${urlMap.warnings.length > 1 ? "s" : ""}`, `${urlMap.warnings.length} potensi kanibalisasi ditemukan`)}</strong>
             {urlMap.warnings.map((w, idx) => (
               <span key={`${w.type}-${idx}`}>{w.message} ({w.items.join(" · ")})</span>
             ))}
@@ -226,16 +223,16 @@ export function KeywordIntelligence({
       )}
 
       <section className="panel">
-        <PanelHeading title="Peta Keyword → URL" note="Satu halaman idealnya memiliki satu maksud pencarian utama agar artikel tidak saling bersaing."/>
+        <PanelHeading title={t("Keyword → URL Map", "Peta Keyword → URL")} note={t("Ideally each URL targets one primary search intent so your pages do not compete with each other.", "Satu halaman idealnya memiliki satu maksud pencarian utama agar artikel tidak saling bersaing.")}/>
         {urlMap.entries.length ? (
           <div className="table-wrap" style={{ marginTop: 12 }}>
             <table>
               <thead>
                 <tr>
-                  <th>URL Target</th>
-                  <th>Keyword Terpetakan</th>
-                  <th>Artikel Terkait</th>
-                  <th>Maksud</th>
+                  <th>{t("Target URL", "URL Target")}</th>
+                  <th>{t("Mapped Keywords", "Keyword Terpetakan")}</th>
+                  <th>{t("Linked Articles", "Artikel Terkait")}</th>
+                  <th>{t("Intent", "Maksud")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -247,7 +244,7 @@ export function KeywordIntelligence({
                         <div className="chip-list">
                           {entry.keywords.map((k) => <span key={k.id} className="tag">{k.term}</span>)}
                         </div>
-                      ) : <span className="muted-text">Belum ada keyword</span>}
+                      ) : <span className="muted-text">{t("No keywords yet", "Belum ada keyword")}</span>}
                     </td>
                     <td>
                       {entry.articles.length ? (
@@ -256,46 +253,46 @@ export function KeywordIntelligence({
                             <button key={a.id} type="button" className="link-inline" onClick={() => onOpenArticle(a)}>{a.title}</button>
                           ))}
                         </div>
-                      ) : <span className="muted-text">Belum ada artikel</span>}
+                      ) : <span className="muted-text">{t("No articles yet", "Belum ada artikel")}</span>}
                     </td>
-                    <td>{entry.intents.length ? entry.intents.map((i) => INTENT_LABELS[i]).join(", ") : "–"}</td>
+                    <td>{entry.intents.length ? entry.intents.map((i) => intentLabels[i]).join(", ") : "–"}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         ) : (
-          <EmptyState title="Belum ada URL yang dipetakan" text="Isi kolom URL target saat menambah/mengubah keyword atau di Content Studio artikel."/>
+          <EmptyState title={t("No mapped URLs yet", "Belum ada URL yang dipetakan")} text={t("Set a target URL when adding/editing keywords or inside Content Studio.", "Isi kolom URL target saat menambah/mengubah keyword atau di Content Studio artikel.")}/>
         )}
       </section>
 
       {(urlMap.unmappedKeywords.length > 0 || urlMap.unmappedArticles.length > 0) && (
         <div className="two-columns" style={{ marginTop: 16 }}>
           <section className="panel">
-            <PanelHeading title="Keyword belum dipetakan" note={`${urlMap.unmappedKeywords.length} keyword belum punya URL target.`}/>
+            <PanelHeading title={t("Unmapped keywords", "Keyword belum dipetakan")} note={t(`${urlMap.unmappedKeywords.length} keywords have no target URL yet.`, `${urlMap.unmappedKeywords.length} keyword belum punya URL target.`)}/>
             {urlMap.unmappedKeywords.length ? (
               <ul className="cluster-terms">
                 {urlMap.unmappedKeywords.slice(0, 12).map((k) => (
                   <li key={k.id}>
                     <span><strong>{k.term}</strong></span>
-                    <button type="button" className="button button-secondary button-compact" onClick={() => onEditKeyword(k)}>Atur URL</button>
+                    <button type="button" className="button button-secondary button-compact" onClick={() => onEditKeyword(k)}>{t("Set URL", "Atur URL")}</button>
                   </li>
                 ))}
               </ul>
-            ) : <p className="quiet">Semua keyword sudah punya URL target.</p>}
+            ) : <p className="quiet">{t("All keywords have a target URL.", "Semua keyword sudah punya URL target.")}</p>}
           </section>
           <section className="panel">
-            <PanelHeading title="Artikel belum dipetakan" note={`${urlMap.unmappedArticles.length} artikel belum punya slug/URL target.`}/>
+            <PanelHeading title={t("Unmapped articles", "Artikel belum dipetakan")} note={t(`${urlMap.unmappedArticles.length} articles have no target URL yet.`, `${urlMap.unmappedArticles.length} artikel belum punya slug/URL target.`)}/>
             {urlMap.unmappedArticles.length ? (
               <ul className="cluster-terms">
                 {urlMap.unmappedArticles.slice(0, 12).map((a) => (
                   <li key={a.id}>
                     <span><strong>{a.title}</strong></span>
-                    <button type="button" className="button button-secondary button-compact" onClick={() => onOpenArticle(a)}>Buka studio</button>
+                    <button type="button" className="button button-secondary button-compact" onClick={() => onOpenArticle(a)}>{t("Open studio", "Buka studio")}</button>
                   </li>
                 ))}
               </ul>
-            ) : <p className="quiet">Semua artikel sudah punya URL target.</p>}
+            ) : <p className="quiet">{t("All articles have a target URL.", "Semua artikel sudah punya URL target.")}</p>}
           </section>
         </div>
       )}

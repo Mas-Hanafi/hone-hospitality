@@ -4,29 +4,22 @@ import { useEffect, useState, type FormEvent } from "react";
 import { AlertTriangle, Check, CheckCircle2, ClipboardCheck, ExternalLink, Info, Plus, Sparkles, Trash2 } from "lucide-react";
 import { EmptyState, PanelHeading } from "@/components/ui";
 import { fetchVisibility, fetchWeeklyCenter, messageOf, postVisibility, postWeeklyTask } from "@/lib/api";
-import { computeVisibilitySummary, type AiPrompt, type AiVisibilitySnapshot, type SeoTask, type SeoTaskSource, type WeeklyReview } from "@/lib/visibility";
+import { INTENT_LABELS, PRIORITY_LABELS, SOURCE_LABELS, useLocale } from "@/lib/i18n";
+import { computeVisibilitySummary, type AiPrompt, type AiVisibilitySnapshot, type SeoTask, type WeeklyReview } from "@/lib/visibility";
 import { DEMO_DOMAIN, INTENTS, PRIORITIES, localDate, type Keyword, type Site } from "@/lib/workspace";
-
-const INTENT_LABELS: Record<Keyword["intent"], string> = { Informational: "Informasional", Commercial: "Komersial", Transactional: "Transaksional", Navigational: "Navigasional" };
-const PRIORITY_LABELS: Record<Keyword["priority"], string> = { High: "Tinggi", Medium: "Sedang", Low: "Rendah" };
-const SOURCE_LABELS: Record<SeoTaskSource, string> = {
-  gsc: "Search Console",
-  audit: "Audit Teknis",
-  content: "Editorial",
-  backlinks: "Backlink",
-  ai_visibility: "AI Visibility",
-  manual: "Manual",
-};
 
 type SubTab = "weekly" | "visibility";
 
-const fmtDate = (iso: string) => new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" }).format(new Date(iso));
-
 export function VisibilityWeeklyCenter({ site, demo, notify }: { site: Site; demo: boolean; notify: (message: string) => void }) {
+  const { locale, intlLocale, t } = useLocale();
+  const intentLabels = INTENT_LABELS[locale];
+  const priorityLabels = PRIORITY_LABELS[locale];
+  const sourceLabels = SOURCE_LABELS[locale];
+  const fmtDate = (iso: string) => new Intl.DateTimeFormat(intlLocale, { dateStyle: "medium" }).format(new Date(iso));
+
   const isDemoSite = demo || site.domain === DEMO_DOMAIN;
   const [tab, setTab] = useState<SubTab>("weekly");
 
-  // Weekly Center state
   const [review, setReview] = useState<WeeklyReview | null>(null);
   const [tasks, setTasks] = useState<SeoTask[]>([]);
   const [dismissedKeys, setDismissedKeys] = useState<string[]>([]);
@@ -34,20 +27,18 @@ export function VisibilityWeeklyCenter({ site, demo, notify }: { site: Site; dem
   const [manualDetail, setManualDetail] = useState("");
   const [manualPriority, setManualPriority] = useState<Keyword["priority"]>("Medium");
 
-  // AI Visibility state
   const [prompts, setPrompts] = useState<AiPrompt[]>([]);
   const [snapshots, setSnapshots] = useState<AiVisibilitySnapshot[]>([]);
   const [newPrompt, setNewPrompt] = useState("");
   const [newTopic, setNewTopic] = useState("");
   const [newIntent, setNewIntent] = useState<Keyword["intent"]>("Informational");
 
-  // Snapshot capture form
   const [snapPromptId, setSnapPromptId] = useState("");
   const [snapPromptText, setSnapPromptText] = useState("");
   const [snapProvider, setSnapProvider] = useState("ChatGPT");
   const [snapModel, setSnapModel] = useState("GPT-4o / Web");
   const [snapDate, setSnapDate] = useState(() => localDate(new Date()));
-  const [snapLocation, setSnapLocation] = useState("Indonesia (ID)");
+  const [snapLocation, setSnapLocation] = useState("United States (US)");
   const [snapMentioned, setSnapMentioned] = useState(false);
   const [snapCitedUrls, setSnapCitedUrls] = useState("");
   const [snapExcerpt, setSnapExcerpt] = useState("");
@@ -83,7 +74,7 @@ export function VisibilityWeeklyCenter({ site, demo, notify }: { site: Site; dem
       setPrompts(res.prompts);
       setSnapshots(res.snapshots);
       setNewPrompt(""); setNewTopic("");
-      notify("Prompt ditambahkan ke pustaka uji sampel.");
+      notify(t("Prompt added to fixed sample library.", "Prompt ditambahkan ke pustaka uji sampel."));
       refreshWeekly();
     } catch (e) { notify(messageOf(e)); }
     finally { setBusy(false); }
@@ -93,13 +84,13 @@ export function VisibilityWeeklyCenter({ site, demo, notify }: { site: Site; dem
     try {
       const res = await postVisibility({ siteId: site.id, action: "delete_prompt", id });
       setPrompts(res.prompts);
-      notify("Prompt dihapus.");
+      notify(t("Prompt deleted.", "Prompt dihapus."));
     } catch (e) { notify(messageOf(e)); }
   }
 
   async function recordSnapshotSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!snapPromptText.trim()) return notify("Pilih atau tulis prompt yang diuji.");
+    if (!snapPromptText.trim()) return notify(t("Select or enter the tested prompt.", "Pilih atau tulis prompt yang diuji."));
     setBusy(true);
     try {
       const res = await postVisibility({
@@ -118,7 +109,7 @@ export function VisibilityWeeklyCenter({ site, demo, notify }: { site: Site; dem
       setPrompts(res.prompts);
       setSnapshots(res.snapshots);
       setSnapExcerpt(""); setSnapCitedUrls(""); setSnapMentioned(false);
-      notify("Hasil uji sampel AI berhasil dicatat.");
+      notify(t("AI sample test recorded.", "Hasil uji sampel AI berhasil dicatat."));
       refreshWeekly();
     } catch (e) { notify(messageOf(e)); }
     finally { setBusy(false); }
@@ -128,7 +119,7 @@ export function VisibilityWeeklyCenter({ site, demo, notify }: { site: Site; dem
     try {
       const res = await postVisibility({ siteId: site.id, action: "delete_snapshot", id });
       setSnapshots(res.snapshots);
-      notify("Snapshot uji dihapus.");
+      notify(t("Test snapshot deleted.", "Snapshot uji dihapus."));
       refreshWeekly();
     } catch (e) { notify(messageOf(e)); }
   }
@@ -138,7 +129,7 @@ export function VisibilityWeeklyCenter({ site, demo, notify }: { site: Site; dem
       const res = await postWeeklyTask({ ...p, siteId: site.id, action: "approve_proposal" });
       setTasks(res.tasks);
       setDismissedKeys((prev) => [...prev, p.title]);
-      notify("Usulan disetujui dan masuk ke daftar Tugas Aktif.");
+      notify(t("Proposal approved and added to Active Tasks.", "Usulan disetujui dan masuk ke daftar Tugas Aktif."));
     } catch (e) { notify(messageOf(e)); }
   }
 
@@ -153,11 +144,11 @@ export function VisibilityWeeklyCenter({ site, demo, notify }: { site: Site; dem
         detail: manualDetail,
         priority: manualPriority,
         source: "manual",
-        evidence: "Ditambahkan manual oleh pemilik.",
+        evidence: t("Added manually by owner.", "Ditambahkan manual oleh pemilik."),
       });
       setTasks(res.tasks);
       setManualTitle(""); setManualDetail("");
-      notify("Tugas aktif ditambahkan.");
+      notify(t("Active task added.", "Tugas aktif ditambahkan."));
     } catch (e) { notify(messageOf(e)); }
   }
 
@@ -166,7 +157,7 @@ export function VisibilityWeeklyCenter({ site, demo, notify }: { site: Site; dem
     try {
       const res = await postWeeklyTask({ siteId: site.id, action: "update_status", id: task.id, status: nextStatus });
       setTasks(res.tasks);
-      notify(nextStatus === "done" ? "Tugas ditandai selesai." : "Tugas dibuka kembali.");
+      notify(nextStatus === "done" ? t("Task marked done.", "Tugas ditandai selesai.") : t("Task reopened.", "Tugas dibuka kembali."));
     } catch (e) { notify(messageOf(e)); }
   }
 
@@ -174,37 +165,37 @@ export function VisibilityWeeklyCenter({ site, demo, notify }: { site: Site; dem
     try {
       const res = await postWeeklyTask({ siteId: site.id, action: "delete_task", id });
       setTasks(res.tasks);
-      notify("Tugas dihapus.");
+      notify(t("Task deleted.", "Tugas dihapus."));
     } catch (e) { notify(messageOf(e)); }
   }
 
   const visSummary = computeVisibilitySummary(prompts, snapshots);
-  const existingTaskTitles = new Set(tasks.map((t) => t.title.toLowerCase()));
+  const existingTaskTitles = new Set(tasks.map((tItem) => tItem.title.toLowerCase()));
   const openProposals = (review?.proposals ?? []).filter(
     (p) => !dismissedKeys.includes(p.title) && !existingTaskTitles.has(p.title.toLowerCase()),
   );
-  const activeTasks = tasks.filter((t) => t.status === "active");
-  const doneTasks = tasks.filter((t) => t.status === "done");
+  const activeTasks = tasks.filter((item) => item.status === "active");
+  const doneTasks = tasks.filter((item) => item.status === "done");
 
   return <>
     {isDemoSite && (
       <div className="notice">
         <AlertTriangle size={18} aria-hidden="true"/>
         <div>
-          <strong>AI Visibility & Weekly Center aktif untuk website milik Anda</strong>
-          <span>Tambahkan website Anda di halaman Website untuk mencatat uji sampel AI dan menjalankan review mingguan berbasis bukti.</span>
+          <strong>{t("AI Visibility & Weekly Center run on your own websites", "AI Visibility & Weekly Center aktif untuk website milik Anda")}</strong>
+          <span>{t("Add your own website under Websites to log sampled AI tests and run evidence-grounded weekly reviews.", "Tambahkan website Anda di halaman Website untuk mencatat uji sampel AI dan menjalankan review mingguan berbasis bukti.")}</span>
         </div>
-        {!demo && <a className="button button-secondary" href="#sites">Tambah website</a>}
+        {!demo && <a className="button button-secondary" href="#sites">{t("Add website", "Tambah website")}</a>}
       </div>
     )}
 
     <div className="subtab-bar">
-      <div className="segmented" role="tablist" aria-label="AI Visibility dan Weekly Center">
+      <div className="segmented" role="tablist" aria-label={t("AI Visibility and Weekly Center", "AI Visibility dan Weekly Center")}>
         <button type="button" role="tab" aria-selected={tab === "weekly"} onClick={() => setTab("weekly")}>
-          <ClipboardCheck size={14} aria-hidden="true"/> Weekly Action Center ({activeTasks.length})
+          <ClipboardCheck size={14} aria-hidden="true"/> {t("Weekly Action Center", "Weekly Action Center")} ({activeTasks.length})
         </button>
         <button type="button" role="tab" aria-selected={tab === "visibility"} onClick={() => setTab("visibility")}>
-          <Sparkles size={14} aria-hidden="true"/> AI Visibility — Uji Sampel ({snapshots.length})
+          <Sparkles size={14} aria-hidden="true"/> {t("AI Visibility — Sampled Tests", "AI Visibility — Uji Sampel")} ({snapshots.length})
         </button>
       </div>
     </div>
@@ -212,8 +203,8 @@ export function VisibilityWeeklyCenter({ site, demo, notify }: { site: Site; dem
     {tab === "weekly" && <>
       <section className="panel">
         <PanelHeading
-          title="Ringkasan Mingguan Berbasis Bukti"
-          note={review ? `Disusun dari sumber data aktual ${review.siteDomain} per ${fmtDate(review.generatedAt)}. Tidak ada angka yang dikarang.` : "Memuat ringkasan dari semua sumber data…"}
+          title={t("Evidence-Grounded Weekly Review", "Ringkasan Mingguan Berbasis Bukti")}
+          note={review ? t(`Compiled from actual source data for ${review.siteDomain} on ${fmtDate(review.generatedAt)}. No metrics are invented.`, `Disusun dari sumber data aktual ${review.siteDomain} per ${fmtDate(review.generatedAt)}. Tidak ada angka yang dikarang.`) : t("Loading summary across all sources…", "Memuat ringkasan dari semua sumber data…")}
         />
         {review && (
           <div className="cluster-grid" style={{ marginTop: 14 }}>
@@ -233,38 +224,38 @@ export function VisibilityWeeklyCenter({ site, demo, notify }: { site: Site; dem
 
       <section className="panel">
         <PanelHeading
-          title="Usulan Tugas (Perlu Review Manusia)"
-          note="Setiap rekomendasi menautkan bukti sumber. Usulan tidak pernah langsung menjadi tugas aktif sebelum Anda menyetujuinya."
+          title={t("Task Proposals (Human Review Required)", "Usulan Tugas (Perlu Review Manusia)")}
+          note={t("Every recommendation cites its underlying evidence. Proposals never become active tasks until you approve them.", "Setiap rekomendasi menautkan bukti sumber. Usulan tidak pernah langsung menjadi tugas aktif sebelum Anda menyetujuinya.")}
         />
         {openProposals.length ? (
           <div style={{ marginTop: 10 }}>
             {openProposals.map((p, idx) => (
               <div className="issue-row" key={`${p.title}-${idx}`}>
                 <div className="issue-head">
-                  <span className={`tag severity-${p.priority === "High" ? "high" : p.priority === "Medium" ? "medium" : "low"}`}>{PRIORITY_LABELS[p.priority]}</span>
-                  <span className="tag">{SOURCE_LABELS[p.source]}</span>
+                  <span className={`tag severity-${p.priority === "High" ? "high" : p.priority === "Medium" ? "medium" : "low"}`}>{priorityLabels[p.priority]}</span>
+                  <span className="tag">{sourceLabels[p.source]}</span>
                   <strong>{p.title}</strong>
                 </div>
                 <p className="issue-rec">{p.detail}</p>
-                <p className="issue-evidence"><strong>Bukti:</strong> {p.evidence}</p>
+                <p className="issue-evidence"><strong>{t("Evidence:", "Bukti:")}</strong> {p.evidence}</p>
                 <div className="heading-actions" style={{ marginTop: 10 }}>
                   <button type="button" className="button button-primary button-compact" onClick={() => approveProposal(p)} disabled={isDemoSite}>
-                    <Check size={14} aria-hidden="true"/> Setujui jadi tugas aktif
+                    <Check size={14} aria-hidden="true"/> {t("Approve as active task", "Setujui jadi tugas aktif")}
                   </button>
-                  <button type="button" className="button button-secondary button-compact" onClick={() => setDismissedKeys((prev) => [...prev, p.title])}>Abaikan</button>
-                  {p.evidenceRef && <a className="button button-secondary button-compact" href={p.evidenceRef}>Lihat sumber</a>}
+                  <button type="button" className="button button-secondary button-compact" onClick={() => setDismissedKeys((prev) => [...prev, p.title])}>{t("Dismiss", "Abaikan")}</button>
+                  {p.evidenceRef && <a className="button button-secondary button-compact" href={p.evidenceRef}>{t("View source", "Lihat sumber")}</a>}
                 </div>
               </div>
             ))}
           </div>
         ) : (
-          <EmptyState title="Tidak ada usulan baru" text="Semua rekomendasi berbasis bukti saat ini sudah direview atau belum ada anomali baru."/>
+          <EmptyState title={t("No new proposals", "Tidak ada usulan baru")} text={t("All evidence-based recommendations have been reviewed or no new anomalies were found.", "Semua rekomendasi berbasis bukti saat ini sudah direview atau belum ada anomali baru.")}/>
         )}
       </section>
 
       <div className="two-columns" style={{ marginTop: 16 }}>
         <section className="panel">
-          <PanelHeading title={`Tugas Aktif (${activeTasks.length}) & Selesai (${doneTasks.length})`} note="Kelola daftar pekerjaan SEO yang sudah Anda setujui."/>
+          <PanelHeading title={t(`Active Tasks (${activeTasks.length}) & Done (${doneTasks.length})`, `Tugas Aktif (${activeTasks.length}) & Selesai (${doneTasks.length})`)} note={t("Manage SEO tasks you have approved.", "Kelola daftar pekerjaan SEO yang sudah Anda setujui.")}/>
           {tasks.length ? (
             <ul className="fact-list">
               {tasks.map((task) => (
@@ -273,37 +264,37 @@ export function VisibilityWeeklyCenter({ site, demo, notify }: { site: Site; dem
                     <input type="checkbox" checked={task.status === "done"} onChange={() => toggleTaskDone(task)}/>
                     <div>
                       <strong className={task.status === "done" ? "fact-done" : undefined}>{task.title}</strong>
-                      <span className="muted-text">{SOURCE_LABELS[task.source]} · {PRIORITY_LABELS[task.priority]} · {task.evidence}</span>
+                      <span className="muted-text">{sourceLabels[task.source]} · {priorityLabels[task.priority]} · {task.evidence}</span>
                     </div>
                   </label>
-                  <button type="button" className="icon-button row-delete" onClick={() => removeTask(task.id)} aria-label={`Hapus tugas ${task.title}`}><Trash2 size={16}/></button>
+                  <button type="button" className="icon-button row-delete" onClick={() => removeTask(task.id)} aria-label={`${t("Delete task", "Hapus tugas")} ${task.title}`}><Trash2 size={16}/></button>
                 </li>
               ))}
             </ul>
           ) : (
-            <EmptyState title="Belum ada tugas aktif" text="Setujui usulan di atas atau tambahkan tugas manual di samping."/>
+            <EmptyState title={t("No active tasks yet", "Belum ada tugas aktif")} text={t("Approve a proposal above or add a manual task on the right.", "Setujui usulan di atas atau tambahkan tugas manual di samping.")}/>
           )}
         </section>
 
         <section className="panel">
-          <PanelHeading title="Tambah Tugas Manual" note="Catat aksi SEO lain yang ingin dikerjakan minggu ini."/>
+          <PanelHeading title={t("Add Manual Task", "Tambah Tugas Manual")} note={t("Log any other SEO work you plan to complete this week.", "Catat aksi SEO lain yang ingin dikerjakan minggu ini.")}/>
           <form className="modal-form" onSubmit={addManualTask}>
             <label className="field">
-              <span>Judul tugas</span>
-              <input value={manualTitle} onChange={(e) => setManualTitle(e.target.value)} placeholder="mis. Perbarui internal link di halaman panduan utama" required disabled={isDemoSite}/>
+              <span>{t("Task title", "Judul tugas")}</span>
+              <input value={manualTitle} onChange={(e) => setManualTitle(e.target.value)} placeholder={t("e.g. Update internal links on pillar guide", "mis. Perbarui internal link di halaman panduan utama")} required disabled={isDemoSite}/>
             </label>
             <label className="field">
-              <span>Catatan / bukti (opsional)</span>
-              <input value={manualDetail} onChange={(e) => setManualDetail(e.target.value)} placeholder="Alasan atau halaman target" disabled={isDemoSite}/>
+              <span>{t("Note / evidence (optional)", "Catatan / bukti (opsional)")}</span>
+              <input value={manualDetail} onChange={(e) => setManualDetail(e.target.value)} placeholder={t("Reason or target URL", "Alasan atau halaman target")} disabled={isDemoSite}/>
             </label>
             <label className="field">
-              <span>Prioritas</span>
+              <span>{t("Priority", "Prioritas")}</span>
               <select value={manualPriority} onChange={(e) => setManualPriority(e.target.value as Keyword["priority"])} disabled={isDemoSite}>
-                {PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_LABELS[p]}</option>)}
+                {PRIORITIES.map((p) => <option key={p} value={p}>{priorityLabels[p]}</option>)}
               </select>
             </label>
             <div className="modal-actions">
-              <button type="submit" className="button button-primary" disabled={isDemoSite}><Plus size={15} aria-hidden="true"/> Tambah tugas</button>
+              <button type="submit" className="button button-primary" disabled={isDemoSite}><Plus size={15} aria-hidden="true"/> {t("Add task", "Tambah tugas")}</button>
             </div>
           </form>
         </section>
@@ -314,40 +305,40 @@ export function VisibilityWeeklyCenter({ site, demo, notify }: { site: Site; dem
       <div className="notice">
         <Info size={18} aria-hidden="true"/>
         <div>
-          <strong>Ini adalah uji sampel terbatas — bukan share of voice universal</strong>
-          <span>Jawaban AI berubah menurut waktu, lokasi, riwayat percakapan, dan versi model. Gunakan pustaka prompt tetap untuk memantau tren sampel secara konsisten.</span>
+          <strong>{t("Sampled tests only — not universal share of voice", "Ini adalah uji sampel terbatas — bukan share of voice universal")}</strong>
+          <span>{t("AI answers vary by date, location, conversation history, and model version. Use a fixed prompt library to track consistent sample snapshots.", "Jawaban AI berubah menurut waktu, lokasi, riwayat percakapan, dan versi model. Gunakan pustaka prompt tetap untuk memantau tren sampel secara konsisten.")}</span>
         </div>
       </div>
 
       <dl className="panel kpi-strip">
-        <div className="kpi"><dt>Total Uji Sampel (n)</dt><dd><span className="kpi-value">{visSummary.sampleSize}</span></dd></div>
-        <div className="kpi"><dt>Prompt di Pustaka</dt><dd><span className="kpi-value">{visSummary.promptCount}</span></dd></div>
-        <div className="kpi"><dt>Penyebutan Merek (Sampel)</dt><dd><span className="kpi-value">{visSummary.mentionRate !== null ? `${Math.round(visSummary.mentionRate * 100)}%` : "–"}</span><span className="muted-text">({visSummary.mentionCount}/{visSummary.sampleSize})</span></dd></div>
-        <div className="kpi"><dt>Sitasi Domain (Sampel)</dt><dd><span className="kpi-value good">{visSummary.citationRate !== null ? `${Math.round(visSummary.citationRate * 100)}%` : "–"}</span><span className="muted-text">({visSummary.citationCount}/{visSummary.sampleSize})</span></dd></div>
+        <div className="kpi"><dt>{t("Sample Tests (n)", "Total Uji Sampel (n)")}</dt><dd><span className="kpi-value">{visSummary.sampleSize}</span></dd></div>
+        <div className="kpi"><dt>{t("Prompts in Library", "Prompt di Pustaka")}</dt><dd><span className="kpi-value">{visSummary.promptCount}</span></dd></div>
+        <div className="kpi"><dt>{t("Brand Mention Rate (Sample)", "Penyebutan Merek (Sampel)")}</dt><dd><span className="kpi-value">{visSummary.mentionRate !== null ? `${Math.round(visSummary.mentionRate * 100)}%` : "–"}</span><span className="muted-text">({visSummary.mentionCount}/{visSummary.sampleSize})</span></dd></div>
+        <div className="kpi"><dt>{t("Domain Citation Rate (Sample)", "Sitasi Domain (Sampel)")}</dt><dd><span className="kpi-value good">{visSummary.citationRate !== null ? `${Math.round(visSummary.citationRate * 100)}%` : "–"}</span><span className="muted-text">({visSummary.citationCount}/{visSummary.sampleSize})</span></dd></div>
       </dl>
 
       <div className="two-columns">
         <section className="panel">
-          <PanelHeading title="Pustaka Prompt Tetap" note="Kelompokkan prompt uji menurut topik dan maksud pencarian."/>
+          <PanelHeading title={t("Fixed Prompt Library", "Pustaka Prompt Tetap")} note={t("Organize test prompts by topic and search intent.", "Kelompokkan prompt uji menurut topik dan maksud pencarian.")}/>
           <form className="modal-form" onSubmit={addPromptSubmit}>
             <label className="field">
-              <span>Prompt uji</span>
-              <input value={newPrompt} onChange={(e) => setNewPrompt(e.target.value)} placeholder="mis. Rekomendasi pantai keluarga terbaik di Gunungkidul" required disabled={isDemoSite || busy}/>
+              <span>{t("Test prompt", "Prompt uji")}</span>
+              <input value={newPrompt} onChange={(e) => setNewPrompt(e.target.value)} placeholder={t("e.g. Best family beaches to visit for a weekend trip", "mis. Rekomendasi pantai keluarga terbaik di Gunungkidul")} required disabled={isDemoSite || busy}/>
             </label>
             <div className="two-columns">
               <label className="field">
-                <span>Topik</span>
-                <input value={newTopic} onChange={(e) => setNewTopic(e.target.value)} placeholder="mis. Wisata pantai" disabled={isDemoSite || busy}/>
+                <span>{t("Topic", "Topik")}</span>
+                <input value={newTopic} onChange={(e) => setNewTopic(e.target.value)} placeholder={t("e.g. Travel guides", "mis. Wisata pantai")} disabled={isDemoSite || busy}/>
               </label>
               <label className="field">
-                <span>Maksud pencarian</span>
+                <span>{t("Search intent", "Maksud pencarian")}</span>
                 <select value={newIntent} onChange={(e) => setNewIntent(e.target.value as Keyword["intent"])} disabled={isDemoSite || busy}>
-                  {INTENTS.map((i) => <option key={i} value={i}>{INTENT_LABELS[i]}</option>)}
+                  {INTENTS.map((i) => <option key={i} value={i}>{intentLabels[i]}</option>)}
                 </select>
               </label>
             </div>
             <div className="modal-actions">
-              <button type="submit" className="button button-primary" disabled={isDemoSite || busy}><Plus size={15} aria-hidden="true"/> Simpan prompt</button>
+              <button type="submit" className="button button-primary" disabled={isDemoSite || busy}><Plus size={15} aria-hidden="true"/> {t("Save prompt", "Simpan prompt")}</button>
             </div>
           </form>
 
@@ -357,7 +348,7 @@ export function VisibilityWeeklyCenter({ site, demo, notify }: { site: Site; dem
                 <li key={p.id}>
                   <div>
                     <strong>{p.prompt}</strong>
-                    <small className="muted-text" style={{ display: "block" }}>{p.topic} · {INTENT_LABELS[p.intent]}</small>
+                    <small className="muted-text" style={{ display: "block" }}>{p.topic} · {intentLabels[p.intent]}</small>
                   </div>
                   <div className="row-actions" style={{ gap: 6 }}>
                     <button
@@ -365,9 +356,9 @@ export function VisibilityWeeklyCenter({ site, demo, notify }: { site: Site; dem
                       className="button button-secondary button-compact"
                       onClick={() => { setSnapPromptId(p.id); setSnapPromptText(p.prompt); }}
                     >
-                      Uji
+                      {t("Log test", "Uji")}
                     </button>
-                    <button type="button" className="icon-button row-delete" onClick={() => removePrompt(p.id)} aria-label={`Hapus prompt ${p.prompt}`}><Trash2 size={16}/></button>
+                    <button type="button" className="icon-button row-delete" onClick={() => removePrompt(p.id)} aria-label={`${t("Delete prompt", "Hapus prompt")} ${p.prompt}`}><Trash2 size={16}/></button>
                   </div>
                 </li>
               ))}
@@ -376,63 +367,63 @@ export function VisibilityWeeklyCenter({ site, demo, notify }: { site: Site; dem
         </section>
 
         <section className="panel">
-          <PanelHeading title="Catat Hasil Uji Sampel (Manual)" note={`Domain ${site.domain} otomatis dicek pada daftar URL yang disitasi.`}/>
+          <PanelHeading title={t("Record Sample Test (Manual)", "Catat Hasil Uji Sampel (Manual)")} note={t(`Citations to ${site.domain} are detected automatically from the cited URLs list.`, `Domain ${site.domain} otomatis dicek pada daftar URL yang disitasi.`)}/>
           <form className="modal-form" onSubmit={recordSnapshotSubmit}>
             <label className="field">
-              <span>Prompt yang diuji</span>
-              <input value={snapPromptText} onChange={(e) => setSnapPromptText(e.target.value)} placeholder="Pilih tombol 'Uji' di kiri atau ketik langsung" required disabled={isDemoSite || busy}/>
+              <span>{t("Tested prompt", "Prompt yang diuji")}</span>
+              <input value={snapPromptText} onChange={(e) => setSnapPromptText(e.target.value)} placeholder={t('Click "Log test" on the left or type directly', "Pilih tombol 'Uji' di kiri atau ketik langsung")} required disabled={isDemoSite || busy}/>
             </label>
             <div className="two-columns">
               <label className="field">
-                <span>Penyedia AI</span>
+                <span>{t("AI Provider", "Penyedia AI")}</span>
                 <input value={snapProvider} onChange={(e) => setSnapProvider(e.target.value)} placeholder="ChatGPT / Gemini / Perplexity" required disabled={isDemoSite || busy}/>
               </label>
               <label className="field">
-                <span>Model</span>
-                <input value={snapModel} onChange={(e) => setSnapModel(e.target.value)} placeholder="mis. GPT-4o, Gemini 2.5" disabled={isDemoSite || busy}/>
+                <span>{t("Model", "Model")}</span>
+                <input value={snapModel} onChange={(e) => setSnapModel(e.target.value)} placeholder="e.g. GPT-4o, Gemini 2.5" disabled={isDemoSite || busy}/>
               </label>
             </div>
             <div className="two-columns">
               <label className="field">
-                <span>Tanggal uji</span>
+                <span>{t("Test date", "Tanggal uji")}</span>
                 <input type="date" value={snapDate} onChange={(e) => setSnapDate(e.target.value)} max="9999-12-31" required disabled={isDemoSite || busy}/>
               </label>
               <label className="field">
-                <span>Lokasi / bahasa</span>
-                <input value={snapLocation} onChange={(e) => setSnapLocation(e.target.value)} placeholder="Indonesia (ID)" disabled={isDemoSite || busy}/>
+                <span>{t("Location / locale", "Lokasi / bahasa")}</span>
+                <input value={snapLocation} onChange={(e) => setSnapLocation(e.target.value)} placeholder="United States (US)" disabled={isDemoSite || busy}/>
               </label>
             </div>
             <label className="fact-check-label">
               <input type="checkbox" checked={snapMentioned} onChange={(e) => setSnapMentioned(e.target.checked)} disabled={isDemoSite || busy}/>
-              <span><strong>Merek / nama website disebut dalam jawaban AI</strong></span>
+              <span><strong>{t("Brand / website name was mentioned in the AI answer", "Merek / nama website disebut dalam jawaban AI")}</strong></span>
             </label>
             <label className="field">
-              <span>URL yang disitasi (1 URL per baris, opsional)</span>
-              <textarea rows={3} value={snapCitedUrls} onChange={(e) => setSnapCitedUrls(e.target.value)} placeholder={`https://${site.domain}/artikel-terkait\nhttps://sumber-lain.com/halaman`} disabled={isDemoSite || busy}/>
+              <span>{t("Cited URLs (1 URL per line, optional)", "URL yang disitasi (1 URL per baris, opsional)")}</span>
+              <textarea rows={3} value={snapCitedUrls} onChange={(e) => setSnapCitedUrls(e.target.value)} placeholder={`https://${site.domain}/related-guide\nhttps://other-source.com/page`} disabled={isDemoSite || busy}/>
             </label>
             <label className="field">
-              <span>Kutipan ringkas jawaban AI</span>
-              <textarea rows={3} value={snapExcerpt} onChange={(e) => setSnapExcerpt(e.target.value)} placeholder="Tempel cuplikan jawaban relevan sebagai bukti sampel..." disabled={isDemoSite || busy}/>
+              <span>{t("Short answer excerpt", "Kutipan ringkas jawaban AI")}</span>
+              <textarea rows={3} value={snapExcerpt} onChange={(e) => setSnapExcerpt(e.target.value)} placeholder={t("Paste a relevant excerpt as sample evidence…", "Tempel cuplikan jawaban relevan sebagai bukti sampel...")} disabled={isDemoSite || busy}/>
             </label>
             <div className="modal-actions">
-              <button type="submit" className="button button-primary" disabled={isDemoSite || busy}><CheckCircle2 size={15} aria-hidden="true"/> Simpan hasil uji</button>
+              <button type="submit" className="button button-primary" disabled={isDemoSite || busy}><CheckCircle2 size={15} aria-hidden="true"/> {t("Save test snapshot", "Simpan hasil uji")}</button>
             </div>
           </form>
         </section>
       </div>
 
       <section className="panel" style={{ marginTop: 16 }}>
-        <PanelHeading title="Riwayat Snapshot Uji Sampel" note="Setiap baris menyimpan konteks penyedia, model, tanggal, lokasi, kutipan jawaban, dan URL sitasi."/>
+        <PanelHeading title={t("Sample Test History", "Riwayat Snapshot Uji Sampel")} note={t("Each snapshot preserves provider, model, date, location, answer excerpt, and cited URLs.", "Setiap baris menyimpan konteks penyedia, model, tanggal, lokasi, kutipan jawaban, dan URL sitasi.")}/>
         {snapshots.length ? (
           <div style={{ marginTop: 10 }}>
             {snapshots.map((s) => (
               <div className="issue-row" key={s.id}>
                 <div className="issue-head">
                   <span className="tag">{s.provider} · {s.model}</span>
-                  <span className={`tag ${s.mentionedBrand ? "tag-good" : ""}`}>{s.mentionedBrand ? "Merek disebut" : "Tidak disebut"}</span>
-                  <span className={`tag ${s.citedOwnedDomain ? "tag-good" : ""}`}>{s.citedOwnedDomain ? "Domain disitasi" : "Belum disitasi"}</span>
+                  <span className={`tag ${s.mentionedBrand ? "tag-good" : ""}`}>{s.mentionedBrand ? t("Brand mentioned", "Merek disebut") : t("Not mentioned", "Tidak disebut")}</span>
+                  <span className={`tag ${s.citedOwnedDomain ? "tag-good" : ""}`}>{s.citedOwnedDomain ? t("Domain cited", "Domain disitasi") : t("Not cited", "Belum disitasi")}</span>
                   <span className="muted-text" style={{ marginLeft: "auto", fontSize: 13 }}>{fmtDate(s.testedAt)} · {s.location}</span>
-                  <button type="button" className="icon-button row-delete" onClick={() => removeSnapshot(s.id)} aria-label="Hapus snapshot uji"><Trash2 size={15}/></button>
+                  <button type="button" className="icon-button row-delete" onClick={() => removeSnapshot(s.id)} aria-label={t("Delete test snapshot", "Hapus snapshot uji")}><Trash2 size={15}/></button>
                 </div>
                 <strong style={{ display: "block", marginBottom: 4 }}>{s.promptText}</strong>
                 {s.answerExcerpt && <p className="issue-evidence">&ldquo;{s.answerExcerpt}&rdquo;</p>}
@@ -449,7 +440,7 @@ export function VisibilityWeeklyCenter({ site, demo, notify }: { site: Site; dem
             ))}
           </div>
         ) : (
-          <EmptyState title="Belum ada snapshot uji sampel" text="Tambahkan prompt di pustaka lalu catat hasil uji manual pertama Anda."/>
+          <EmptyState title={t("No sample snapshots yet", "Belum ada snapshot uji sampel")} text={t("Add a prompt to your library and record your first manual test snapshot.", "Tambahkan prompt di pustaka lalu catat hasil uji manual pertama Anda.")}/>
         )}
       </section>
     </>}

@@ -48,6 +48,10 @@ svg { flex-shrink: 0; }
 .nav-count { margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; }
 .sidebar-bottom { margin-top: auto; padding: 24px 12px 0; color: var(--navy-text); font-size: 13px; }
 .sidebar-bottom .button { width: 100%; margin-top: 10px; font-size: 14px; }
+.lang-switch { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 3px; border: 1px solid #40577a; border-radius: var(--radius-small); background: var(--navy-raised); }
+.lang-switch button { min-height: 30px; border: 0; border-radius: 5px; background: transparent; color: var(--navy-text); font-size: 13px; font-weight: 600; }
+.lang-switch button:hover { color: #fff; }
+.lang-switch button[aria-pressed=true] { background: #2d4a78; color: #fff; }
 .main-area { margin-left: 232px; }
 .page-content { max-width: 1400px; margin: 0 auto; padding: 32px 32px 56px; }
 .mobile-bar, .icon-button.mobile-only, .mobile-scrim { display: none; }

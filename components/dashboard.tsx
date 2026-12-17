@@ -3,9 +3,10 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { ApiError, fetchWorkspace, messageOf, storeWorkspace, type SavedWorkspace } from "@/lib/api";
+import { LocaleProvider } from "@/lib/i18n";
 import { createSeed, DEMO_DOMAIN, parseWorkspace, STORE_KEY } from "@/lib/workspace";
 
-const loading = () => <div className="loading-screen">Memuat dashboard…</div>;
+const loading = () => <div className="loading-screen">Loading dashboard…</div>;
 // The workspace reads the address bar and the clock of this browser, so it is not rendered on the server.
 const Workspace = dynamic(() => import("@/components/workspace"), { ssr: false, loading });
 
@@ -33,7 +34,7 @@ export default function Dashboard({ canSignOut, demo = false }: { canSignOut: bo
     return () => { cancelled = true; };
   }, [attempt, demo]);
 
-  if (initial) return <Workspace initial={initial} canSignOut={canSignOut} demo={demo}/>;
+  if (initial) return <LocaleProvider><Workspace initial={initial} canSignOut={canSignOut} demo={demo}/></LocaleProvider>;
   if (!error) return loading();
-  return <div className="loading-screen"><div className="empty-state" role="alert"><strong>Data gagal dimuat</strong><span>{error}</span><button className="button button-primary" onClick={() => { setError(""); setAttempt((n) => n + 1); }}>Coba lagi</button></div></div>;
+  return <div className="loading-screen"><div className="empty-state" role="alert"><strong>Failed to load data</strong><span>{error}</span><button className="button button-primary" onClick={() => { setError(""); setAttempt((n) => n + 1); }}>Try again</button></div></div>;
 }

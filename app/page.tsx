@@ -14,10 +14,10 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   return <main className="login-screen">
     <section className="panel login-card">
       <BrandLockup/>
-      <h1>Masuk ke dashboard</h1>
-      <p>Dashboard ini pribadi. Hanya akun Google pemiliknya yang bisa masuk.</p>
-      {typeof google === "string" && <p className="login-error" role="alert">{CONNECT_MESSAGES[google] ?? "Login gagal. Coba lagi."}</p>}
-      <a className="button button-primary" href="/api/auth/login">Masuk dengan Google</a>
+      <h1>Sign in to dashboard</h1>
+      <p>This dashboard is private. Only the owner&apos;s Google account can sign in.</p>
+      {typeof google === "string" && <p className="login-error" role="alert">{CONNECT_MESSAGES[google] ?? "Sign-in failed. Please try again."}</p>}
+      <a className="button button-primary" href="/api/auth/login">Sign in with Google</a>
     </section>
   </main>;
 }

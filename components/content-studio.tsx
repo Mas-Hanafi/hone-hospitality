@@ -8,22 +8,15 @@ import {
 import { EmptyState, IntegrationRow, PanelHeading } from "@/components/ui";
 import { fetchAiStatus, messageOf, requestAiBrief, requestAiDraft, type AiStatus } from "@/lib/api";
 import { appendArticleVersion, buildTemplateBrief, countWords, exportArticleMarkdown } from "@/lib/content";
+import { INTENT_LABELS, ORIGIN_LABELS, STATUS_LABELS, useLocale } from "@/lib/i18n";
 import { parseMarkdown, type InlineToken } from "@/lib/markdown";
 import {
   INTENTS, isCalendarDate, isSafeHttpUrl, normalizeTargetUrl, slugify, STATUSES, uid,
   type AiMeta, type Article, type ArticleVersion, type ContentBrief, type ContentOrigin, type FactCheckItem, type Keyword, type Site
 } from "@/lib/workspace";
 
-const STATUS_LABELS: Record<Article["status"], string> = { Idea: "Ide", Research: "Riset", Draft: "Draf", Review: "Review", Ready: "Siap terbit", Published: "Terbit" };
-const INTENT_LABELS: Record<Keyword["intent"], string> = { Informational: "Informasional", Commercial: "Komersial", Transactional: "Transaksional", Navigational: "Navigasional" };
-const ORIGIN_LABELS: Record<ContentOrigin, string> = { manual: "Manual", template: "Template lokal", ai_suggestion: "Saran AI" };
-
 type StudioTab = "brief" | "editor" | "facts" | "versions";
 type EditorView = "write" | "split" | "preview";
-
-function formatDateTime(iso: string) {
-  return new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
-}
 
 function linesToList(text: string): string[] {
   return text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
@@ -40,8 +33,9 @@ function renderInline(tokens: InlineToken[]) {
 }
 
 function MarkdownPreview({ source }: { source: string }) {
+  const { t } = useLocale();
   const blocks = parseMarkdown(source);
-  if (!blocks.length) return <p className="muted-text">Belum ada isi draf. Tulis Markdown di sisi kiri untuk melihat pratinjau.</p>;
+  if (!blocks.length) return <p className="muted-text">{t("No draft content yet. Write Markdown on the left to see a live preview.", "Belum ada isi draf. Tulis Markdown di sisi kiri untuk melihat pratinjau.")}</p>;
   return (
     <div className="md-preview">
       {blocks.map((block, i) => {
@@ -61,6 +55,7 @@ function MarkdownPreview({ source }: { source: string }) {
 }
 
 export function AiProviderSettings({ demo }: { demo: boolean }) {
+  const { t } = useLocale();
   const [status, setStatus] = useState<AiStatus | null>(null);
   useEffect(() => {
     if (demo) return;
@@ -69,12 +64,12 @@ export function AiProviderSettings({ demo }: { demo: boolean }) {
     return () => { cancelled = true; };
   }, [demo]);
 
-  if (demo) return <IntegrationRow name="Penyedia AI" detail="Bantuan brief dan draf (template lokal tetap aktif di mode demo)" state="Mode demo"/>;
-  if (!status) return <IntegrationRow name="Penyedia AI" detail="Memeriksa konfigurasi GEMINI_API_KEY / OPENAI_API_KEY…" state="Memeriksa"/>;
+  if (demo) return <IntegrationRow name={t("AI Provider", "Penyedia AI")} detail={t("Brief & draft assistance (local template briefs still work in demo mode)", "Bantuan brief dan draf (template lokal tetap aktif di mode demo)")} state={t("Demo mode", "Mode demo")}/>;
+  if (!status) return <IntegrationRow name={t("AI Provider", "Penyedia AI")} detail={t("Checking GEMINI_API_KEY / OPENAI_API_KEY configuration…", "Memeriksa konfigurasi GEMINI_API_KEY / OPENAI_API_KEY…")} state={t("Checking", "Memeriksa")}/>;
   if (status.configured) {
-    return <IntegrationRow name="Penyedia AI" detail={`Aktif via ${status.provider?.toUpperCase()} (${status.model}). Output selalu berlabel Saran AI dan wajib persetujuan editor.`} state="Terhubung"/>;
+    return <IntegrationRow name={t("AI Provider", "Penyedia AI")} detail={t(`Active via ${status.provider?.toUpperCase()} (${status.model}). All output is labelled AI suggestion and requires editor approval.`, `Aktif via ${status.provider?.toUpperCase()} (${status.model}). Output selalu berlabel Saran AI dan wajib persetujuan editor.`)} state={t("Connected", "Terhubung")}/>;
   }
-  return <IntegrationRow name="Penyedia AI" detail="Opsional. Isi GEMINI_API_KEY atau OPENAI_API_KEY di .env.local. Tanpa API key, template brief lokal tetap berfungsi penuh." state="Mode lokal"/>;
+  return <IntegrationRow name={t("AI Provider", "Penyedia AI")} detail={t("Optional. Set GEMINI_API_KEY or OPENAI_API_KEY in .env.local. Without an API key, local template briefs work offline.", "Opsional. Isi GEMINI_API_KEY atau OPENAI_API_KEY di .env.local. Tanpa API key, template brief lokal tetap berfungsi penuh.")} state={t("Local mode", "Mode lokal")}/>;
 }
 
 export function ContentStudio({
@@ -96,13 +91,18 @@ export function ContentStudio({
   onBack: () => void;
   notify: (message: string) => void;
 }) {
+  const { locale, intlLocale, t } = useLocale();
+  const statusLabels = STATUS_LABELS[locale];
+  const intentLabels = INTENT_LABELS[locale];
+  const originLabels = ORIGIN_LABELS[locale];
+  const formatDateTime = (iso: string) => new Intl.DateTimeFormat(intlLocale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+
   const matchedKeyword = siteKeywords.find((k) => k.term.trim().toLowerCase() === article.keyword.trim().toLowerCase());
   const [tab, setTab] = useState<StudioTab>(article.content ? "editor" : "brief");
   const [editorView, setEditorView] = useState<EditorView>("split");
   const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
   const [busyAi, setBusyAi] = useState(false);
 
-  // Editable article metadata & markdown draft state
   const [title, setTitle] = useState(article.title);
   const [slug, setSlug] = useState(article.slug ?? slugify(article.title));
   const [targetUrl, setTargetUrl] = useState(article.targetUrl ?? "");
@@ -114,7 +114,6 @@ export function ContentStudio({
   const [contentAiMeta, setContentAiMeta] = useState<AiMeta | undefined>(article.aiMeta);
   const [versionNote, setVersionNote] = useState("");
 
-  // Editable brief state
   const initialBrief = article.brief;
   const [audience, setAudience] = useState(initialBrief?.audience ?? "");
   const [searchIntent, setSearchIntent] = useState<Keyword["intent"]>(initialBrief?.searchIntent ?? matchedKeyword?.intent ?? "Informational");
@@ -126,12 +125,9 @@ export function ContentStudio({
   const [briefOrigin, setBriefOrigin] = useState<ContentOrigin>(initialBrief?.origin ?? "manual");
   const [briefAiMeta, setBriefAiMeta] = useState<AiMeta | undefined>(initialBrief?.aiMeta);
 
-  // Fact-check form state
   const [claim, setClaim] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
   const [factNote, setFactNote] = useState("");
-
-  // Version inspection state
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -177,7 +173,7 @@ export function ContentStudio({
   }
 
   function generateTemplateBrief() {
-    if ((audience.trim() || outlineText.trim()) && !confirm("Ganti isi brief saat ini dengan template lokal?")) return;
+    if ((audience.trim() || outlineText.trim()) && !confirm(t("Replace the current brief with a local template?", "Ganti isi brief saat ini dengan template lokal?"))) return;
     const generated = buildTemplateBrief({
       title,
       keyword,
@@ -188,12 +184,12 @@ export function ContentStudio({
       currentArticleId: article.id,
     });
     applyBriefToForm(generated);
-    onSaveArticle({ ...article, brief: generated, updatedAt: new Date().toISOString() }, "Brief dibuat dari template lokal.");
+    onSaveArticle({ ...article, brief: generated, updatedAt: new Date().toISOString() }, t("Brief created from local template.", "Brief dibuat dari template lokal."));
   }
 
   async function generateAiBriefClick() {
-    if (demo) return notify("Saran AI nonaktif di mode demo. Gunakan template brief lokal.");
-    if ((audience.trim() || outlineText.trim()) && !confirm("Ganti isi brief saat ini dengan saran AI? Anda tetap bisa mengeditnya.")) return;
+    if (demo) return notify(t("AI suggestions are disabled in demo mode. Use the local brief template.", "Saran AI nonaktif di mode demo. Gunakan template brief lokal."));
+    if ((audience.trim() || outlineText.trim()) && !confirm(t("Replace the current brief with an AI suggestion? You can edit it afterwards.", "Ganti isi brief saat ini dengan saran AI? Anda tetap bisa mengeditnya."))) return;
     setBusyAi(true);
     try {
       const secondaryKeywords = siteKeywords
@@ -212,8 +208,7 @@ export function ContentStudio({
         existingUrls,
       });
       applyBriefToForm(generated);
-      // Clear approval because AI generated new content requiring human review
-      onSaveArticle({ ...article, brief: generated, approvedAt: undefined, updatedAt: new Date().toISOString() }, "Saran brief AI dibuat. Periksa dan setujui sebelum digunakan.");
+      onSaveArticle({ ...article, brief: generated, approvedAt: undefined, updatedAt: new Date().toISOString() }, t("AI brief suggestion generated. Review and approve before use.", "Saran brief AI dibuat. Periksa dan setujui sebelum digunakan."));
     } catch (error) {
       notify(messageOf(error));
     } finally {
@@ -224,14 +219,14 @@ export function ContentStudio({
   function saveBrief(approve = false) {
     const approvedAt = approve ? new Date().toISOString() : article.brief?.approvedAt;
     const nextBrief = buildCurrentBrief(approvedAt);
-    onSaveArticle({ ...article, brief: nextBrief, updatedAt: new Date().toISOString() }, approve ? "Brief disimpan dan disetujui." : "Brief konten disimpan.");
+    onSaveArticle({ ...article, brief: nextBrief, updatedAt: new Date().toISOString() }, approve ? t("Brief saved and approved.", "Brief disimpan dan disetujui.") : t("Content brief saved.", "Brief konten disimpan."));
   }
 
   async function generateAiDraftClick() {
-    if (demo) return notify("Saran AI nonaktif di mode demo. Anda tetap bisa menulis Markdown secara manual.");
-    if (content.trim() && !confirm("Ganti isi editor dengan draf awal saran AI? Versi sebelumnya yang sudah disimpan tetap aman di Riwayat Versi.")) return;
+    if (demo) return notify(t("AI suggestions are disabled in demo mode. You can still write Markdown manually.", "Saran AI nonaktif di mode demo. Anda tetap bisa menulis Markdown secara manual."));
+    if (content.trim() && !confirm(t("Replace editor content with an AI first draft? Previous saved versions remain safe in Version History.", "Ganti isi editor dengan draf awal saran AI? Versi sebelumnya yang sudah disimpan tetap aman di Riwayat Versi."))) return;
     const brief = buildCurrentBrief();
-    if (!brief.outline.length) return notify("Buat atau isi outline di tab Brief Konten terlebih dahulu.");
+    if (!brief.outline.length) return notify(t("Create or enter an outline in the Content Brief tab first.", "Buat atau isi outline di tab Brief Konten terlebih dahulu."));
     setBusyAi(true);
     try {
       const result = await requestAiDraft({
@@ -248,14 +243,14 @@ export function ContentStudio({
         {
           title: title.trim() || article.title,
           content: result.content,
-          note: `Draf awal saran AI (${result.aiMeta.provider}/${result.aiMeta.model})`,
+          note: `AI first draft (${result.aiMeta.provider}/${result.aiMeta.model})`,
           status: status === "Idea" ? "Draft" : status,
           origin: "ai_suggestion",
           aiMeta: result.aiMeta,
         },
       );
       if (status === "Idea") setStatus("Draft");
-      onSaveArticle(updated, "Draf awal saran AI dibuat & dicatat di Riwayat Versi. Wajib review manusia.");
+      onSaveArticle(updated, t("AI first draft created and logged in Version History. Human review required.", "Draf awal saran AI dibuat & dicatat di Riwayat Versi. Wajib review manusia."));
     } catch (error) {
       notify(messageOf(error));
     } finally {
@@ -266,25 +261,25 @@ export function ContentStudio({
   function checkReadyOrPublish(nextStatus: Article["status"]): boolean {
     if (nextStatus !== "Ready" && nextStatus !== "Published") return true;
     const warnings: string[] = [];
-    if (needsApproval) warnings.push("masih ada konten/brief saran AI yang belum disetujui editor");
-    if (unverifiedFacts > 0) warnings.push(`${unverifiedFacts} item cek fakta belum terverifikasi`);
+    if (needsApproval) warnings.push(t("unapproved AI content/brief", "masih ada konten/brief saran AI yang belum disetujui editor"));
+    if (unverifiedFacts > 0) warnings.push(t(`${unverifiedFacts} unverified fact-check item(s)`, `${unverifiedFacts} item cek fakta belum terverifikasi`));
     if (!warnings.length) return true;
-    return confirm(`Perhatian: ${warnings.join(" dan ")}. Tetap ubah status ke "${STATUS_LABELS[nextStatus]}"?`);
+    return confirm(t(`Warning: ${warnings.join(" and ")}. Change status to "${statusLabels[nextStatus]}" anyway?`, `Perhatian: ${warnings.join(" dan ")}. Tetap ubah status ke "${statusLabels[nextStatus]}"?`));
   }
 
   function handleStatusChange(nextStatus: Article["status"]) {
     if (!checkReadyOrPublish(nextStatus)) return;
     setStatus(nextStatus);
-    onSaveArticle({ ...article, status: nextStatus, updatedAt: new Date().toISOString() }, `Status diubah ke ${STATUS_LABELS[nextStatus]}.`);
+    onSaveArticle({ ...article, status: nextStatus, updatedAt: new Date().toISOString() }, t(`Status changed to ${statusLabels[nextStatus]}.`, `Status diubah ke ${statusLabels[nextStatus]}.`));
   }
 
   function saveNewVersion(e?: FormEvent) {
     e?.preventDefault();
     const cleanTitle = title.trim();
-    if (!cleanTitle) return notify("Judul artikel tidak boleh kosong.");
-    if (!isCalendarDate(dueDate)) return notify("Tanggal target tidak valid.");
+    if (!cleanTitle) return notify(t("Article title cannot be empty.", "Judul artikel tidak boleh kosong."));
+    if (!isCalendarDate(dueDate)) return notify(t("Invalid target date.", "Tanggal target tidak valid."));
     const normalizedUrl = normalizeTargetUrl(targetUrl);
-    if (normalizedUrl === null) return notify("URL target tidak valid. Gunakan path seperti /artikel-saya atau URL https://.");
+    if (normalizedUrl === null) return notify(t("Invalid target URL. Use a path like /my-article or an https:// URL.", "URL target tidak valid. Gunakan path seperti /artikel-saya atau URL https://."));
     if (!checkReadyOrPublish(status)) return;
 
     const cleanSlug = slugify(slug.trim() || cleanTitle);
@@ -304,47 +299,47 @@ export function ContentStudio({
     const next = appendArticleVersion(nextBase, {
       title: cleanTitle,
       content,
-      note: versionNote.trim() || "Simpan perubahan draf",
+      note: versionNote.trim() || t("Saved draft revision", "Simpan perubahan draf"),
       status,
       origin: contentOrigin,
       aiMeta: contentAiMeta,
     });
     setVersionNote("");
-    onSaveArticle(next, `Versi #${next.versions?.[0]?.versionNumber ?? 1} berhasil disimpan.`);
+    onSaveArticle(next, t(`Version #${next.versions?.[0]?.versionNumber ?? 1} saved.`, `Versi #${next.versions?.[0]?.versionNumber ?? 1} berhasil disimpan.`));
   }
 
   function approveArticle() {
     const now = new Date().toISOString();
     const nextBrief = article.brief ? { ...article.brief, approvedAt: article.brief.approvedAt ?? now } : undefined;
-    onSaveArticle({ ...article, brief: nextBrief, approvedAt: now, updatedAt: now }, "Artikel ditandai sudah direview & disetujui editor.");
+    onSaveArticle({ ...article, brief: nextBrief, approvedAt: now, updatedAt: now }, t("Article marked as reviewed & approved by editor.", "Artikel ditandai sudah direview & disetujui editor."));
   }
 
   function addFactCheck(e: FormEvent) {
     e.preventDefault();
-    if (!claim.trim()) return notify("Isi klaim atau data yang perlu diverifikasi.");
-    if (sourceUrl.trim() && !isSafeHttpUrl(sourceUrl)) return notify("URL sumber harus diawali http:// atau https://.");
+    if (!claim.trim()) return notify(t("Enter the claim or data point to verify.", "Isi klaim atau data yang perlu diverifikasi."));
+    if (sourceUrl.trim() && !isSafeHttpUrl(sourceUrl)) return notify(t("Source URL must start with http:// or https://.", "URL sumber harus diawali http:// atau https://."));
     const item: FactCheckItem = { id: uid("fact"), claim: claim.trim(), sourceUrl: sourceUrl.trim(), verified: false, note: factNote.trim() };
     setClaim(""); setSourceUrl(""); setFactNote("");
-    onSaveArticle({ ...article, factChecks: [item, ...factChecks], updatedAt: new Date().toISOString() }, "Item cek fakta ditambahkan.");
+    onSaveArticle({ ...article, factChecks: [item, ...factChecks], updatedAt: new Date().toISOString() }, t("Fact-check item added.", "Item cek fakta ditambahkan."));
   }
 
   function toggleFactCheck(id: string) {
-    onSaveArticle({ ...article, factChecks: factChecks.map((f) => f.id === id ? { ...f, verified: !f.verified } : f), updatedAt: new Date().toISOString() }, "Status cek fakta diperbarui.");
+    onSaveArticle({ ...article, factChecks: factChecks.map((f) => f.id === id ? { ...f, verified: !f.verified } : f), updatedAt: new Date().toISOString() }, t("Fact-check updated.", "Status cek fakta diperbarui."));
   }
 
   function deleteFactCheck(id: string) {
-    onSaveArticle({ ...article, factChecks: factChecks.filter((f) => f.id !== id), updatedAt: new Date().toISOString() }, "Item cek fakta dihapus.");
+    onSaveArticle({ ...article, factChecks: factChecks.filter((f) => f.id !== id), updatedAt: new Date().toISOString() }, t("Fact-check item deleted.", "Item cek fakta dihapus."));
   }
 
   function loadVersionIntoEditor(version: ArticleVersion) {
-    if (content !== version.content && !confirm(`Muat isi Versi #${version.versionNumber} ke editor? Riwayat versi lama tetap tidak berubah sampai Anda menyimpan versi baru.`)) return;
+    if (content !== version.content && !confirm(t(`Load Version #${version.versionNumber} into the editor? Earlier snapshots remain immutable until you save a new version.`, `Muat isi Versi #${version.versionNumber} ke editor? Riwayat versi lama tetap tidak berubah sampai Anda menyimpan versi baru.`))) return;
     setTitle(version.title);
     setContent(version.content);
     setContentOrigin(version.origin);
     setContentAiMeta(version.aiMeta);
-    setVersionNote(`Dipulihkan dari Versi #${version.versionNumber}`);
+    setVersionNote(t(`Restored from Version #${version.versionNumber}`, `Dipulihkan dari Versi #${version.versionNumber}`));
     setTab("editor");
-    notify(`Versi #${version.versionNumber} dimuat ke editor. Klik "Simpan versi baru" untuk mencatatnya.`);
+    notify(t(`Version #${version.versionNumber} loaded into editor. Click "Save new version" to record it.`, `Versi #${version.versionNumber} dimuat ke editor. Klik "Simpan versi baru" untuk mencatatnya.`));
   }
 
   function currentSnapshot(): Article {
@@ -372,16 +367,16 @@ export function ContentStudio({
     a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
-    notify(`Artikel diekspor sebagai ${filename}.`);
+    notify(t(`Article exported as ${filename}.`, `Artikel diekspor sebagai ${filename}.`));
   }
 
   async function copyMarkdown() {
     const { markdown } = exportArticleMarkdown(currentSnapshot(), site);
     try {
       await navigator.clipboard.writeText(markdown);
-      notify("Markdown (dengan frontmatter) disalin ke clipboard.");
+      notify(t("Markdown (with frontmatter) copied to clipboard.", "Markdown (dengan frontmatter) disalin ke clipboard."));
     } catch {
-      notify("Gagal menyalin ke clipboard. Gunakan tombol Ekspor .md.");
+      notify(t("Failed to copy to clipboard. Use Export .md instead.", "Gagal menyalin ke clipboard. Gunakan tombol Ekspor .md."));
     }
   }
 
@@ -390,26 +385,26 @@ export function ContentStudio({
   return (
     <div className="studio">
       <div className="studio-top">
-        <button type="button" className="button button-secondary" onClick={onBack}><ArrowLeft size={16} aria-hidden="true"/> Semua konten</button>
+        <button type="button" className="button button-secondary" onClick={onBack}><ArrowLeft size={16} aria-hidden="true"/> {t("All content", "Semua konten")}</button>
         <div className="heading-actions">
-          <select className={`status-select status status-${status.toLowerCase()}`} value={status} onChange={(e) => handleStatusChange(e.target.value as Article["status"])} aria-label="Status artikel">
-            {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
+          <select className={`status-select status status-${status.toLowerCase()}`} value={status} onChange={(e) => handleStatusChange(e.target.value as Article["status"])} aria-label={t("Article status", "Status artikel")}>
+            {STATUSES.map((s) => <option key={s} value={s}>{statusLabels[s]}</option>)}
           </select>
           {article.approvedAt ? (
-            <span className="tag tag-good"><ShieldCheck size={14} aria-hidden="true"/> Disetujui editor</span>
+            <span className="tag tag-good"><ShieldCheck size={14} aria-hidden="true"/> {t("Editor approved", "Disetujui editor")}</span>
           ) : (
-            <button type="button" className="button button-secondary" onClick={approveArticle}><ShieldCheck size={15} aria-hidden="true"/> Tandai disetujui</button>
+            <button type="button" className="button button-secondary" onClick={approveArticle}><ShieldCheck size={15} aria-hidden="true"/> {t("Mark approved", "Tandai disetujui")}</button>
           )}
-          <button type="button" className="button button-secondary" onClick={copyMarkdown}><Copy size={15} aria-hidden="true"/> Salin MD</button>
-          <button type="button" className="button button-primary" onClick={downloadMarkdown}><Download size={15} aria-hidden="true"/> Ekspor .md</button>
+          <button type="button" className="button button-secondary" onClick={copyMarkdown}><Copy size={15} aria-hidden="true"/> {t("Copy MD", "Salin MD")}</button>
+          <button type="button" className="button button-primary" onClick={downloadMarkdown}><Download size={15} aria-hidden="true"/> {t("Export .md", "Ekspor .md")}</button>
         </div>
       </div>
 
       <div className="studio-header">
         <h1>{title || article.title}</h1>
         <p className="muted-text">
-          {site.domain}{targetUrl ? targetUrl : `/${slug || slugify(title)}`} · {stats.words} kata{stats.minutes ? ` (~${stats.minutes} menit baca)` : ""} · {versions.length} versi tersimpan
-          {article.approvedAt && ` · Disetujui ${formatDateTime(article.approvedAt)}`}
+          {site.domain}{targetUrl ? targetUrl : `/${slug || slugify(title)}`} · {stats.words} {t("words", "kata")}{stats.minutes ? t(` (~${stats.minutes} min read)`, ` (~${stats.minutes} menit baca)`) : ""} · {versions.length} {t("saved versions", "versi tersimpan")}
+          {article.approvedAt && ` · ${t("Approved", "Disetujui")} ${formatDateTime(article.approvedAt)}`}
         </p>
       </div>
 
@@ -417,26 +412,26 @@ export function ContentStudio({
         <div className="notice" role="status">
           <AlertTriangle size={18} aria-hidden="true"/>
           <div>
-            <strong>{article.approvedAt ? "Artikel berbantuan AI (sudah disetujui editor)" : "Mengandung saran AI — wajib review manusia"}</strong>
+            <strong>{article.approvedAt ? t("AI-assisted article (editor approved)", "Artikel berbantuan AI (sudah disetujui editor)") : t("Contains AI suggestions — human review required", "Mengandung saran AI — wajib review manusia")}</strong>
             <span>
               {contentAiMeta
-                ? `Draf dibuat dengan ${contentAiMeta.provider}/${contentAiMeta.model} (${contentAiMeta.promptVersion}, ${formatDateTime(contentAiMeta.generatedAt)}). `
+                ? t(`Draft generated with ${contentAiMeta.provider}/${contentAiMeta.model} (${contentAiMeta.promptVersion}, ${formatDateTime(contentAiMeta.generatedAt)}). `, `Draf dibuat dengan ${contentAiMeta.provider}/${contentAiMeta.model} (${contentAiMeta.promptVersion}, ${formatDateTime(contentAiMeta.generatedAt)}). `)
                 : briefAiMeta
-                  ? `Brief dibuat dengan ${briefAiMeta.provider}/${briefAiMeta.model} (${briefAiMeta.promptVersion}, ${formatDateTime(briefAiMeta.generatedAt)}). `
+                  ? t(`Brief generated with ${briefAiMeta.provider}/${briefAiMeta.model} (${briefAiMeta.promptVersion}, ${formatDateTime(briefAiMeta.generatedAt)}). `, `Brief dibuat dengan ${briefAiMeta.provider}/${briefAiMeta.model} (${briefAiMeta.promptVersion}, ${formatDateTime(briefAiMeta.generatedAt)}). `)
                   : ""}
-              AI tidak pernah menerbitkan artikel otomatis. Verifikasi fakta sebelum dipublikasikan ke CMS Anda.
+              {t("AI never publishes automatically. Verify facts before publishing to your CMS.", "AI tidak pernah menerbitkan artikel otomatis. Verifikasi fakta sebelum dipublikasikan ke CMS Anda.")}
             </span>
           </div>
-          {!article.approvedAt && <button type="button" className="button button-secondary" onClick={approveArticle}>Setujui setelah review</button>}
+          {!article.approvedAt && <button type="button" className="button button-secondary" onClick={approveArticle}>{t("Approve after review", "Setujui setelah review")}</button>}
         </div>
       )}
 
       <div className="subtab-bar">
-        <div className="segmented" role="tablist" aria-label="Bagian Content Studio">
-          <button type="button" role="tab" aria-selected={tab === "brief"} onClick={() => setTab("brief")}><FileText size={14} aria-hidden="true"/> Brief Konten</button>
-          <button type="button" role="tab" aria-selected={tab === "editor"} onClick={() => setTab("editor")}><Wand2 size={14} aria-hidden="true"/> Editor Markdown</button>
-          <button type="button" role="tab" aria-selected={tab === "facts"} onClick={() => setTab("facts")}><FileCheck2 size={14} aria-hidden="true"/> Cek Fakta ({verifiedFacts}/{factChecks.length})</button>
-          <button type="button" role="tab" aria-selected={tab === "versions"} onClick={() => setTab("versions")}><History size={14} aria-hidden="true"/> Riwayat Versi ({versions.length})</button>
+        <div className="segmented" role="tablist" aria-label={t("Content Studio sections", "Bagian Content Studio")}>
+          <button type="button" role="tab" aria-selected={tab === "brief"} onClick={() => setTab("brief")}><FileText size={14} aria-hidden="true"/> {t("Content Brief", "Brief Konten")}</button>
+          <button type="button" role="tab" aria-selected={tab === "editor"} onClick={() => setTab("editor")}><Wand2 size={14} aria-hidden="true"/> {t("Markdown Editor", "Editor Markdown")}</button>
+          <button type="button" role="tab" aria-selected={tab === "facts"} onClick={() => setTab("facts")}><FileCheck2 size={14} aria-hidden="true"/> {t("Fact-Check", "Cek Fakta")} ({verifiedFacts}/{factChecks.length})</button>
+          <button type="button" role="tab" aria-selected={tab === "versions"} onClick={() => setTab("versions")}><History size={14} aria-hidden="true"/> {t("Version History", "Riwayat Versi")} ({versions.length})</button>
         </div>
       </div>
 
@@ -444,62 +439,62 @@ export function ContentStudio({
         <section className="panel">
           <div className="panel-heading">
             <div>
-              <h2>Brief Konten</h2>
+              <h2>{t("Content Brief", "Brief Konten")}</h2>
               <p>
-                Sumber: <span className={`tag ${briefOrigin === "ai_suggestion" ? "status-review" : ""}`}>{ORIGIN_LABELS[briefOrigin]}</span>
-                {article.brief?.approvedAt && <> · <span className="tag tag-good">Brief disetujui</span></>}
+                {t("Source:", "Sumber:")} <span className={`tag ${briefOrigin === "ai_suggestion" ? "status-review" : ""}`}>{originLabels[briefOrigin]}</span>
+                {article.brief?.approvedAt && <> · <span className="tag tag-good">{t("Brief approved", "Brief disetujui")}</span></>}
               </p>
             </div>
             <div className="heading-actions">
-              <button type="button" className="button button-secondary" onClick={generateTemplateBrief}><FileText size={15} aria-hidden="true"/> Template lokal</button>
+              <button type="button" className="button button-secondary" onClick={generateTemplateBrief}><FileText size={15} aria-hidden="true"/> {t("Local template", "Template lokal")}</button>
               <button
                 type="button"
                 className="button button-secondary"
                 onClick={generateAiBriefClick}
                 disabled={busyAi || demo || (aiStatus !== null && !aiStatus.configured)}
-                title={aiStatus && !aiStatus.configured ? "Isi GEMINI_API_KEY atau OPENAI_API_KEY di .env.local" : "Buat saran brief menggunakan AI"}
+                title={aiStatus && !aiStatus.configured ? t("Set GEMINI_API_KEY or OPENAI_API_KEY in .env.local", "Isi GEMINI_API_KEY atau OPENAI_API_KEY di .env.local") : t("Generate AI brief suggestion", "Buat saran brief menggunakan AI")}
               >
-                <Sparkles size={15} aria-hidden="true"/> {busyAi ? "Menyusun…" : "Saran brief AI"}
+                <Sparkles size={15} aria-hidden="true"/> {busyAi ? t("Generating…", "Menyusun…") : t("AI brief suggestion", "Saran brief AI")}
               </button>
             </div>
           </div>
 
           <div className="brief-grid">
             <label className="field">
-              <span>Target pembaca</span>
-              <input value={audience} onChange={(e) => { setAudience(e.target.value); setBriefOrigin("manual"); }} placeholder="mis. Wisatawan keluarga yang baru pertama kali ke Gunungkidul"/>
+              <span>{t("Target audience", "Target pembaca")}</span>
+              <input value={audience} onChange={(e) => { setAudience(e.target.value); setBriefOrigin("manual"); }} placeholder={t("e.g. First-time travelers planning a weekend trip", "mis. Wisatawan keluarga yang baru pertama kali ke Gunungkidul")}/>
             </label>
             <label className="field">
-              <span>Maksud pencarian</span>
+              <span>{t("Search intent", "Maksud pencarian")}</span>
               <select value={searchIntent} onChange={(e) => setSearchIntent(e.target.value as Keyword["intent"])}>
-                {INTENTS.map((i) => <option key={i} value={i}>{INTENT_LABELS[i]}</option>)}
+                {INTENTS.map((i) => <option key={i} value={i}>{intentLabels[i]}</option>)}
               </select>
             </label>
             <label className="field brief-full">
-              <span>Sudut pandang / nilai tambah artikel</span>
-              <input value={angle} onChange={(e) => { setAngle(e.target.value); setBriefOrigin("manual"); }} placeholder="Apa yang membuat artikel ini lebih berguna daripada hasil pencarian lain?"/>
+              <span>{t("Angle / unique value", "Sudut pandang / nilai tambah artikel")}</span>
+              <input value={angle} onChange={(e) => { setAngle(e.target.value); setBriefOrigin("manual"); }} placeholder={t("What makes this article more helpful than existing search results?", "Apa yang membuat artikel ini lebih berguna daripada hasil pencarian lain?")}/>
             </label>
             <label className="field brief-full">
-              <span>Outline heading (1 baris = 1 bagian)</span>
-              <textarea rows={6} value={outlineText} onChange={(e) => { setOutlineText(e.target.value); setBriefOrigin("manual"); }} placeholder={"H1: Judul Utama\nH2: Ringkasan cepat\nH2: Langkah praktis\nH2: FAQ"}/>
+              <span>{t("Heading outline (1 line per section)", "Outline heading (1 baris = 1 bagian)")}</span>
+              <textarea rows={6} value={outlineText} onChange={(e) => { setOutlineText(e.target.value); setBriefOrigin("manual"); }} placeholder={"H1: Main Title\nH2: Quick summary\nH2: Practical steps\nH2: FAQ"}/>
             </label>
             <label className="field">
-              <span>Keyword pendukung (1 per baris)</span>
-              <textarea rows={4} value={secondaryText} onChange={(e) => setSecondaryText(e.target.value)} placeholder="keyword turunan 1&#10;keyword turunan 2"/>
+              <span>{t("Secondary keywords (1 per line)", "Keyword pendukung (1 per baris)")}</span>
+              <textarea rows={4} value={secondaryText} onChange={(e) => setSecondaryText(e.target.value)} placeholder={"secondary keyword 1\nsecondary keyword 2"}/>
             </label>
             <label className="field">
-              <span>Saran internal link (1 per baris)</span>
-              <textarea rows={4} value={linksText} onChange={(e) => setLinksText(e.target.value)} placeholder="Judul artikel terkait → /url-artikel"/>
+              <span>{t("Internal link ideas (1 per line)", "Saran internal link (1 per baris)")}</span>
+              <textarea rows={4} value={linksText} onChange={(e) => setLinksText(e.target.value)} placeholder={t("Related article title → /article-url", "Judul artikel terkait → /url-artikel")}/>
             </label>
             <label className="field brief-full">
-              <span>Catatan riset & batasan fakta</span>
-              <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Catat sumber resmi yang harus dicek, foto asli yang perlu diambil, dll."/>
+              <span>{t("Research notes & fact constraints", "Catatan riset & batasan fakta")}</span>
+              <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("List official sources to verify, original photos needed, etc.", "Catat sumber resmi yang harus dicek, foto asli yang perlu diambil, dll.")}/>
             </label>
           </div>
 
           <div className="modal-actions" style={{ marginTop: 16 }}>
-            <button type="button" className="button button-secondary" onClick={() => saveBrief(false)}><Save size={15} aria-hidden="true"/> Simpan brief</button>
-            <button type="button" className="button button-primary" onClick={() => saveBrief(true)}><Check size={15} aria-hidden="true"/> Simpan & setujui brief</button>
+            <button type="button" className="button button-secondary" onClick={() => saveBrief(false)}><Save size={15} aria-hidden="true"/> {t("Save brief", "Simpan brief")}</button>
+            <button type="button" className="button button-primary" onClick={() => saveBrief(true)}><Check size={15} aria-hidden="true"/> {t("Save & approve brief", "Simpan & setujui brief")}</button>
           </div>
         </section>
       )}
@@ -508,43 +503,43 @@ export function ContentStudio({
         <form className="panel" onSubmit={saveNewVersion}>
           <div className="meta-grid">
             <label className="field">
-              <span>Judul artikel</span>
+              <span>{t("Article title", "Judul artikel")}</span>
               <input value={title} onChange={(e) => setTitle(e.target.value)} required/>
             </label>
             <label className="field">
-              <span>Keyword utama</span>
-              <input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="mis. wisata pantai gunungkidul"/>
+              <span>{t("Primary keyword", "Keyword utama")}</span>
+              <input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder={t("e.g. family beach guide", "mis. wisata pantai gunungkidul")}/>
             </label>
             <label className="field">
               <span>Slug</span>
-              <input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="panduan-wisata-pantai"/>
+              <input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="article-slug"/>
             </label>
             <label className="field">
-              <span>URL target</span>
-              <input value={targetUrl} onChange={(e) => setTargetUrl(e.target.value)} placeholder="/panduan-wisata-pantai"/>
+              <span>{t("Target URL", "URL target")}</span>
+              <input value={targetUrl} onChange={(e) => setTargetUrl(e.target.value)} placeholder="/article-slug"/>
             </label>
             <label className="field">
-              <span>Tanggal target</span>
+              <span>{t("Target date", "Tanggal target")}</span>
               <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} max="9999-12-31" required/>
             </label>
           </div>
 
           <div className="editor-toolbar">
-            <div className="segmented" role="group" aria-label="Mode tampilan editor">
-              <button type="button" aria-pressed={editorView === "write"} onClick={() => setEditorView("write")}>Tulis</button>
-              <button type="button" aria-pressed={editorView === "split"} onClick={() => setEditorView("split")}>Split</button>
-              <button type="button" aria-pressed={editorView === "preview"} onClick={() => setEditorView("preview")}>Pratinjau</button>
+            <div className="segmented" role="group" aria-label={t("Editor view mode", "Mode tampilan editor")}>
+              <button type="button" aria-pressed={editorView === "write"} onClick={() => setEditorView("write")}>{t("Write", "Tulis")}</button>
+              <button type="button" aria-pressed={editorView === "split"} onClick={() => setEditorView("split")}>{t("Split", "Split")}</button>
+              <button type="button" aria-pressed={editorView === "preview"} onClick={() => setEditorView("preview")}>{t("Preview", "Pratinjau")}</button>
             </div>
             <div className="heading-actions">
-              <span className={`tag ${contentOrigin === "ai_suggestion" ? "status-review" : ""}`}>Asal draf: {ORIGIN_LABELS[contentOrigin]}</span>
+              <span className={`tag ${contentOrigin === "ai_suggestion" ? "status-review" : ""}`}>{t("Draft origin:", "Asal draf:")} {originLabels[contentOrigin]}</span>
               <button
                 type="button"
                 className="button button-secondary"
                 onClick={generateAiDraftClick}
                 disabled={busyAi || demo || (aiStatus !== null && !aiStatus.configured)}
-                title={aiStatus && !aiStatus.configured ? "Isi GEMINI_API_KEY atau OPENAI_API_KEY di .env.local" : "Buat draf awal dari brief menggunakan AI"}
+                title={aiStatus && !aiStatus.configured ? t("Set GEMINI_API_KEY or OPENAI_API_KEY in .env.local", "Isi GEMINI_API_KEY atau OPENAI_API_KEY di .env.local") : t("Generate AI first draft from brief", "Buat draf awal dari brief menggunakan AI")}
               >
-                <Sparkles size={15} aria-hidden="true"/> {busyAi ? "Menulis…" : "Bantu draf awal (AI)"}
+                <Sparkles size={15} aria-hidden="true"/> {busyAi ? t("Drafting…", "Menulis…") : t("AI first draft", "Bantu draf awal (AI)")}
               </button>
             </div>
           </div>
@@ -552,18 +547,18 @@ export function ContentStudio({
           <div className={`editor-panes editor-${editorView}`}>
             {editorView !== "preview" && (
               <label className="field">
-                <span className="sr-only">Isi artikel dalam format Markdown</span>
+                <span className="sr-only">{t("Article content in Markdown", "Isi artikel dalam format Markdown")}</span>
                 <textarea
                   className="md-textarea"
                   rows={18}
                   value={content}
                   onChange={(e) => { setContent(e.target.value); if (contentOrigin === "template") setContentOrigin("manual"); }}
-                  placeholder={"# Judul Artikel\n\nTulis draf artikel Anda di sini dalam format Markdown...\n\n## Bagian Pertama\n- Poin penting\n- Sumber resmi: [Nama Sumber](https://contoh.id)"}
+                  placeholder={t("# Article Title\n\nWrite your Markdown draft here...\n\n## First Section\n- Key takeaway\n- Official source: [Source Name](https://example.org)", "# Judul Artikel\n\nTulis draf artikel Anda di sini dalam format Markdown...\n\n## Bagian Pertama\n- Poin penting\n- Sumber resmi: [Nama Sumber](https://contoh.id)")}
                 />
               </label>
             )}
             {editorView !== "write" && (
-              <div className="md-preview-box" aria-label="Pratinjau Markdown">
+              <div className="md-preview-box" aria-label={t("Markdown preview", "Pratinjau Markdown")}>
                 <MarkdownPreview source={content}/>
               </div>
             )}
@@ -571,10 +566,10 @@ export function ContentStudio({
 
           <div className="save-version-bar">
             <label className="field">
-              <span>Catatan perubahan versi</span>
-              <input value={versionNote} onChange={(e) => setVersionNote(e.target.value)} placeholder="mis. Selesai draf pertama, tambah bagian FAQ"/>
+              <span>{t("Version change note", "Catatan perubahan versi")}</span>
+              <input value={versionNote} onChange={(e) => setVersionNote(e.target.value)} placeholder={t("e.g. Completed first draft and added FAQ", "mis. Selesai draf pertama, tambah bagian FAQ")}/>
             </label>
-            <button type="submit" className="button button-primary"><Save size={15} aria-hidden="true"/> Simpan versi baru</button>
+            <button type="submit" className="button button-primary"><Save size={15} aria-hidden="true"/> {t("Save new version", "Simpan versi baru")}</button>
           </div>
         </form>
       )}
@@ -582,28 +577,28 @@ export function ContentStudio({
       {tab === "facts" && (
         <div className="two-columns">
           <section className="panel">
-            <PanelHeading title="Tambah item cek fakta & sumber" note="Catat klaim, angka, harga, atau kutipan yang harus diverifikasi sebelum terbit."/>
+            <PanelHeading title={t("Add fact-check & source item", "Tambah item cek fakta & sumber")} note={t("Track claims, prices, dates, or quotes that must be verified before publishing.", "Catat klaim, angka, harga, atau kutipan yang harus diverifikasi sebelum terbit.")}/>
             <form className="modal-form" onSubmit={addFactCheck}>
               <label className="field">
-                <span>Klaim / data yang dicek</span>
-                <input value={claim} onChange={(e) => setClaim(e.target.value)} placeholder="mis. Harga tiket masuk Pantai Indrayanti terbaru" required/>
+                <span>{t("Claim / data point to verify", "Klaim / data yang dicek")}</span>
+                <input value={claim} onChange={(e) => setClaim(e.target.value)} placeholder={t("e.g. Official entry fee and opening hours", "mis. Harga tiket masuk Pantai Indrayanti terbaru")} required/>
               </label>
               <label className="field">
-                <span>URL sumber resmi (opsional)</span>
-                <input type="url" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://contoh.go.id/info"/>
+                <span>{t("Official source URL (optional)", "URL sumber resmi (opsional)")}</span>
+                <input type="url" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://example.gov/info"/>
               </label>
               <label className="field">
-                <span>Catatan verifikasi (opsional)</span>
-                <input value={factNote} onChange={(e) => setFactNote(e.target.value)} placeholder="mis. Dicek langsung 15 Des 2026"/>
+                <span>{t("Verification note (optional)", "Catatan verifikasi (opsional)")}</span>
+                <input value={factNote} onChange={(e) => setFactNote(e.target.value)} placeholder={t("e.g. Verified on Dec 15, 2026", "mis. Dicek langsung 15 Des 2026")}/>
               </label>
               <div className="modal-actions">
-                <button type="submit" className="button button-primary"><Plus size={15} aria-hidden="true"/> Tambah cek fakta</button>
+                <button type="submit" className="button button-primary"><Plus size={15} aria-hidden="true"/> {t("Add fact-check", "Tambah cek fakta")}</button>
               </div>
             </form>
           </section>
 
           <section className="panel">
-            <PanelHeading title="Daftar verifikasi" note={factChecks.length ? `${verifiedFacts} dari ${factChecks.length} sudah terverifikasi.` : "Belum ada item cek fakta."}/>
+            <PanelHeading title={t("Verification checklist", "Daftar verifikasi")} note={factChecks.length ? t(`${verifiedFacts} of ${factChecks.length} verified.`, `${verifiedFacts} dari ${factChecks.length} sudah terverifikasi.`) : t("No fact-check items yet.", "Belum ada item cek fakta.")}/>
             {factChecks.length ? (
               <ul className="fact-list">
                 {factChecks.map((item) => (
@@ -620,12 +615,12 @@ export function ContentStudio({
                         )}
                       </div>
                     </label>
-                    <button type="button" className="icon-button row-delete" onClick={() => deleteFactCheck(item.id)} aria-label={`Hapus cek fakta ${item.claim}`}><Trash2 size={16}/></button>
+                    <button type="button" className="icon-button row-delete" onClick={() => deleteFactCheck(item.id)} aria-label={`${t("Delete fact-check", "Hapus cek fakta")} ${item.claim}`}><Trash2 size={16}/></button>
                   </li>
                 ))}
               </ul>
             ) : (
-              <EmptyState title="Belum ada daftar cek fakta" text="Tambahkan data atau klaim penting agar artikel tetap akurat dan tepercaya."/>
+              <EmptyState title={t("No fact-checks yet", "Belum ada daftar cek fakta")} text={t("Add key facts and citations so your article stays accurate and trustworthy.", "Tambahkan data atau klaim penting agar artikel tetap akurat dan tepercaya.")}/>
             )}
           </section>
         </div>
@@ -635,7 +630,7 @@ export function ContentStudio({
         <div className="two-columns">
           <section className="panel list">
             <div style={{ padding: "14px 0 8px" }}>
-              <PanelHeading title="Riwayat versi (immutable)" note="Setiap penyimpanan membuat snapshot baru; versi lama tidak pernah tertimpa."/>
+              <PanelHeading title={t("Version history (immutable)", "Riwayat versi (immutable)")} note={t("Every explicit save appends a new snapshot; older versions are never overwritten.", "Setiap penyimpanan membuat snapshot baru; versi lama tidak pernah tertimpa.")}/>
             </div>
             {versions.length ? versions.map((v) => {
               const vWords = countWords(v.content).words;
@@ -643,17 +638,17 @@ export function ContentStudio({
               return (
                 <div className={`list-row ${activeVersion ? "version-selected" : ""}`} key={v.id}>
                   <div className="list-main">
-                    <strong>Versi #{v.versionNumber} · {v.note}</strong>
-                    <span>{formatDateTime(v.createdAt)} · {STATUS_LABELS[v.status]} · {ORIGIN_LABELS[v.origin]} · {vWords} kata</span>
+                    <strong>{t("Version", "Versi")} #{v.versionNumber} · {v.note}</strong>
+                    <span>{formatDateTime(v.createdAt)} · {statusLabels[v.status]} · {originLabels[v.origin]} · {vWords} {t("words", "kata")}</span>
                   </div>
                   <div className="row-actions" style={{ gap: 6 }}>
-                    <button type="button" className="button button-secondary button-compact" onClick={() => setSelectedVersionId(v.id)}>Lihat</button>
-                    <button type="button" className="button button-secondary button-compact" onClick={() => loadVersionIntoEditor(v)}><RotateCcw size={14} aria-hidden="true"/> Muat</button>
+                    <button type="button" className="button button-secondary button-compact" onClick={() => setSelectedVersionId(v.id)}>{t("View", "Lihat")}</button>
+                    <button type="button" className="button button-secondary button-compact" onClick={() => loadVersionIntoEditor(v)}><RotateCcw size={14} aria-hidden="true"/> {t("Load", "Muat")}</button>
                   </div>
                 </div>
               );
             }) : (
-              <EmptyState title="Belum ada versi tersimpan" text="Klik 'Simpan versi baru' di tab Editor Markdown untuk mencatat snapshot pertama."/>
+              <EmptyState title={t("No saved versions yet", "Belum ada versi tersimpan")} text={t('Click "Save new version" in the Markdown Editor tab to record your first snapshot.', "Klik 'Simpan versi baru' di tab Editor Markdown untuk mencatat snapshot pertama.")}/>
             )}
           </section>
 
@@ -662,17 +657,17 @@ export function ContentStudio({
               <>
                 <div className="panel-heading">
                   <div>
-                    <h2>Pratinjau Versi #{inspectedVersion.versionNumber}</h2>
+                    <h2>{t("Preview Version", "Pratinjau Versi")} #{inspectedVersion.versionNumber}</h2>
                     <p>{inspectedVersion.title} · {formatDateTime(inspectedVersion.createdAt)}</p>
                   </div>
                   <button type="button" className="button button-primary button-compact" onClick={() => loadVersionIntoEditor(inspectedVersion)}>
-                    <RotateCcw size={14} aria-hidden="true"/> Muat ke editor
+                    <RotateCcw size={14} aria-hidden="true"/> {t("Load into editor", "Muat ke editor")}
                   </button>
                 </div>
                 {inspectedVersion.aiMeta && (
                   <p className="footnote" style={{ marginTop: 8 }}>
                     <CheckCircle2 size={14} aria-hidden="true" style={{ verticalAlign: "-2px", marginRight: 4 }}/>
-                    Saran AI: {inspectedVersion.aiMeta.provider}/{inspectedVersion.aiMeta.model} ({inspectedVersion.aiMeta.promptVersion})
+                    {t("AI suggestion:", "Saran AI:")} {inspectedVersion.aiMeta.provider}/{inspectedVersion.aiMeta.model} ({inspectedVersion.aiMeta.promptVersion})
                   </p>
                 )}
                 <div className="md-preview-box" style={{ marginTop: 12 }}>
@@ -680,7 +675,7 @@ export function ContentStudio({
                 </div>
               </>
             ) : (
-              <EmptyState title="Pilih versi" text="Pilih salah satu versi di sebelah kiri untuk melihat isinya."/>
+              <EmptyState title={t("Select a version", "Pilih versi")} text={t("Choose a version on the left to inspect its contents.", "Pilih salah satu versi di sebelah kiri untuk melihat isinya.")}/>
             )}
           </section>
         </div>
