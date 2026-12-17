@@ -10,9 +10,9 @@ export class ApiError extends Error {
 
 export async function api<T>(url: string, init?: RequestInit): Promise<T> {
   let response: Response;
-  try { response = await fetch(url, init); } catch { throw new ApiError("network", "Server dashboard tidak merespons. Periksa koneksi lalu coba lagi."); }
+  try { response = await fetch(url, init); } catch { throw new ApiError("network", "Dashboard server did not respond. Check your connection and try again."); }
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw new ApiError(body?.code ?? "internal", body?.error ?? "Server dashboard mengembalikan error.");
+  if (!response.ok) throw new ApiError(body?.code ?? "internal", body?.error ?? "Dashboard server returned an error.");
   return body as T;
 }
 export const messageOf = (error: unknown) => error instanceof Error ? error.message : String(error);

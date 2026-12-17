@@ -94,16 +94,16 @@ export function createSeed(): AppData {
     sites: [{ id: siteId, name: "Demo Website", domain: DEMO_DOMAIN, createdAt: now }],
     activeSiteId: siteId,
     keywords: [
-      { id: "kw-1", siteId, term: "wisata pantai Gunungkidul", intent: "Informational", cluster: "Wisata Gunungkidul", priority: "High", createdAt: now },
-      { id: "kw-2", siteId, term: "hotel dekat Pantai Indrayanti", intent: "Commercial", cluster: "Akomodasi", priority: "High", createdAt: now },
-      { id: "kw-3", siteId, term: "itinerary Gunungkidul 2 hari", intent: "Informational", cluster: "Travel Guide", priority: "Medium", createdAt: now },
-      { id: "kw-4", siteId, term: "tiket wisata Gunungkidul", intent: "Transactional", cluster: "Tiket & Aktivitas", priority: "Medium", createdAt: now },
+      { id: "kw-1", siteId, term: "coastal travel guide", intent: "Informational", cluster: "Travel Guides", priority: "High", targetUrl: "/coastal-travel-guide", createdAt: now },
+      { id: "kw-2", siteId, term: "best family beach hotels", intent: "Commercial", cluster: "Accommodations", priority: "High", targetUrl: "/family-beach-hotels", createdAt: now },
+      { id: "kw-3", siteId, term: "weekend road trip itinerary", intent: "Informational", cluster: "Itineraries", priority: "Medium", targetUrl: "/weekend-itinerary", createdAt: now },
+      { id: "kw-4", siteId, term: "national park pass tickets", intent: "Transactional", cluster: "Tickets & Passes", priority: "Medium", createdAt: now },
     ],
     articles: [
-      { id: "art-1", siteId, title: "Panduan Wisata Pantai di Gunungkidul", keyword: "wisata pantai Gunungkidul", status: "Review", dueDate: addDays(2), updatedAt: now },
-      { id: "art-2", siteId, title: "Rekomendasi Hotel Dekat Pantai Indrayanti", keyword: "hotel dekat Pantai Indrayanti", status: "Draft", dueDate: addDays(5), updatedAt: now },
-      { id: "art-3", siteId, title: "Itinerary Liburan 2 Hari di Gunungkidul", keyword: "itinerary Gunungkidul 2 hari", status: "Research", dueDate: addDays(8), updatedAt: now },
-      { id: "art-4", siteId, title: "Tempat Wisata Keluarga di Yogyakarta", keyword: "wisata keluarga Jogja", status: "Idea", dueDate: addDays(12), updatedAt: now },
+      { id: "art-1", siteId, title: "Complete Coastal Travel Guide", slug: "coastal-travel-guide", targetUrl: "/coastal-travel-guide", keyword: "coastal travel guide", status: "Review", dueDate: addDays(2), updatedAt: now },
+      { id: "art-2", siteId, title: "Best Family-Friendly Beach Hotels", slug: "family-beach-hotels", targetUrl: "/family-beach-hotels", keyword: "best family beach hotels", status: "Draft", dueDate: addDays(5), updatedAt: now },
+      { id: "art-3", siteId, title: "2-Day Weekend Road Trip Itinerary", slug: "weekend-itinerary", targetUrl: "/weekend-itinerary", keyword: "weekend road trip itinerary", status: "Research", dueDate: addDays(8), updatedAt: now },
+      { id: "art-4", siteId, title: "Top Outdoor Attractions for Families", slug: "outdoor-family-attractions", keyword: "outdoor attractions for families", status: "Idea", dueDate: addDays(12), updatedAt: now },
     ],
   };
 }

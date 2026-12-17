@@ -27,7 +27,6 @@ A free-first, personal SEO workspace. It runs on your own computer or privately 
 - `docs/SYSTEM_ARCHITECTURE.md` — application and integration architecture.
 - `docs/DATABASE_SCHEMA.md` — proposed relational data model.
 - `docs/IMPLEMENTATION_PLAN.md` — staged engineering backlog.
-- `docs/ANTIGRAVITY_PROMPT.md` — operating instructions for the coding agent.
 - `docs/REFERENCE_LINKS.md` — official technical references checked for this starter.
 - `RUN_WINDOWS.md` — Windows 11 setup instructions.
 - `supabase/migrations/0001_initial_schema.sql` — proposed Supabase Postgres schema with row-level security.
@@ -43,7 +42,7 @@ A free-first, personal SEO workspace. It runs on your own computer or privately 
 For Windows-specific steps, see [`RUN_WINDOWS.md`](RUN_WINDOWS.md).
 
 1. Extract this folder.
-2. Open the folder in Antigravity (or VS Code).
+2. Open the folder in VS Code (or your preferred editor).
 3. Open a terminal in the project root.
 4. Run:
 
@@ -58,12 +57,13 @@ If PowerShell blocks `npm`, use a terminal profile that permits local developmen
 
 ## First test
 
-1. Open **Website** and add a website you own or are authorised to manage.
-2. Open **Keyword** and add 3–5 target keywords.
-3. Open **Konten** and create an article idea.
-4. Change its status through Ide → Riset → Draf → Review → Siap terbit → Terbit as work progresses.
-5. Open **Kalender** to inspect its due date.
-6. Use **Unduh cadangan** to download your workspace JSON, and **Pengaturan → Pulihkan cadangan** to load it again.
+1. Open **Websites** and add a website you own or are authorised to manage.
+2. Open **Keywords** and add 3–5 target keywords.
+3. Open **Content** and create an article idea.
+4. Change its status through Idea → Research → Draft → Review → Ready → Published as work progresses.
+5. Open **Calendar** to inspect its due date.
+6. Use **Download backup** to download your workspace JSON, and **Settings → Restore backup** to load it again.
+7. Switch between **EN (US)** (default) and **ID** anytime from the bottom of the sidebar.
 
 Keywords and articles belong to the active website. **Impor CSV** accepts the columns Keyword, Intent, Cluster, and Priority, or a Search Console query export (only the query text is imported).
 

@@ -7,5 +7,4 @@ supabase
 .env*
 *.test.ts
 scripts
-.claude
 .impeccable

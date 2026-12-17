@@ -83,24 +83,24 @@ test("buildTemplateBrief works offline without AI and populates related keywords
   const seed = createSeed();
   const siteKeywords: Keyword[] = [
     ...seed.keywords,
-    { id: "kw-extra", siteId: seed.activeSiteId, term: "pantai gunungkidul sepi", intent: "Informational", cluster: "Wisata Gunungkidul", priority: "Medium", createdAt: seed.sites[0].createdAt },
+    { id: "kw-extra", siteId: seed.activeSiteId, term: "quiet coastal beaches", intent: "Informational", cluster: "Travel Guides", priority: "Medium", createdAt: seed.sites[0].createdAt },
   ];
   const siteArticles: Article[] = [
-    { ...seed.articles[0], targetUrl: "/panduan-pantai-gunungkidul" },
-    { ...seed.articles[1], targetUrl: "/hotel-dekat-indrayanti" },
+    { ...seed.articles[0], targetUrl: "/coastal-travel-guide" },
+    { ...seed.articles[1], targetUrl: "/family-beach-hotels" },
   ];
   const brief = buildTemplateBrief({
-    title: "Panduan Wisata Pantai di Gunungkidul",
-    keyword: "wisata pantai Gunungkidul",
+    title: "Complete Coastal Travel Guide",
+    keyword: "coastal travel guide",
     intent: "Informational",
-    cluster: "Wisata Gunungkidul",
+    cluster: "Travel Guides",
     siteKeywords,
     siteArticles,
     currentArticleId: seed.articles[0].id,
   });
   assert.equal(brief.origin, "template");
   assert.ok(brief.outline.length >= 4);
-  assert.deepEqual(brief.secondaryKeywords, ["pantai gunungkidul sepi"]);
+  assert.deepEqual(brief.secondaryKeywords, ["quiet coastal beaches"]);
   assert.equal(brief.internalLinks.length, 1);
 });
 

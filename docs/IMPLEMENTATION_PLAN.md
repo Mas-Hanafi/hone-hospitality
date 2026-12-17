@@ -87,7 +87,7 @@ Decision: local SQLite (`node:sqlite`, `data/seo.db`) instead of Supabase, becau
 
 **Exit criteria:** AI visibility metrics are described as sampled tests, not universal share of voice; weekly recommendations link to evidence.
 
-## Suggested build order for the coding agent
+## Engineering build order
 
 1. Read this plan, PRD, and architecture before editing code.
 2. Inspect the existing implementation and preserve working UI.

@@ -16,7 +16,6 @@ build/
 
 
 # Local tool files and private site notes
-.claude/
 .impeccable/
 docs/INTERNAL_LINKING_*.md
 *.tsbuildinfo

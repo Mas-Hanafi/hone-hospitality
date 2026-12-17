@@ -20,17 +20,17 @@ export type Report = {
 };
 /** Outcomes of the Google sign-in redirect, which can only carry a code back to the page. */
 export const CONNECT_MESSAGES: Record<string, string> = {
-  connected: "Akun Google terhubung. Pilih properti lalu sinkronkan.",
-  denied: "Login Google dibatalkan.",
-  state: "Sesi login Google kedaluwarsa. Coba hubungkan lagi.",
-  not_owner: "Akun Google itu bukan pemilik dashboard ini. Masuk dengan akun pemiliknya.",
-  no_owner: "Email pemilik (OWNER_EMAIL) belum diatur di server.",
-  login: "Sesi Anda berakhir. Masuk lagi.",
-  scope: "Izin baca Search Console belum dicentang. Coba hubungkan lagi.",
-  exchange: "Google menolak proses login. Periksa Client ID dan Client Secret di server.",
-  not_configured: "Kredensial Google belum diisi di server.",
-  origin: "Buka dashboard lewat alamat utamanya, lalu coba lagi.",
-  network: "Google tidak bisa dihubungi. Periksa koneksi internet lalu coba lagi.",
+  connected: "Google account connected. Select a property and sync.",
+  denied: "Google sign-in was cancelled.",
+  state: "Google sign-in session expired. Please try connecting again.",
+  not_owner: "That Google account is not the owner of this dashboard. Sign in with the owner's account.",
+  no_owner: "OWNER_EMAIL is not configured on the server.",
+  login: "Your session expired. Please sign in again.",
+  scope: "Required Google read-only permission was not granted. Please try connecting again.",
+  exchange: "Google rejected the sign-in request. Check Client ID and Client Secret on the server.",
+  not_configured: "Google credentials are not configured on the server.",
+  origin: "Open the dashboard from its primary address and try again.",
+  network: "Could not reach Google. Check your internet connection and try again.",
 };
 
 export type Property = { siteUrl: string; permissionLevel: string };
@@ -90,7 +90,7 @@ export function demoReport(days: Period, today = pacificToday()): Report {
     syncedAt: `${end}T00:00:00Z`, start, end, daily,
     totals: sumMetrics(daily),
     previous: sumMetrics(range(previousStart, previousEnd, 220, 14.4)),
-    queries: [row("wisata pantai gunungkidul", 41, 612, 6.2), row("hotel dekat pantai indrayanti", 27, 394, 8.1), row("itinerary gunungkidul 2 hari", 15, 221, 9.4)],
-    pages: [row("https://example.com/panduan-pantai", 52, 810, 7.3), row("https://example.com/hotel-indrayanti", 30, 442, 8.8), row("https://example.com/itinerary", 17, 260, 9.9)],
+    queries: [row("coastal travel guide", 41, 612, 6.2), row("best family beach hotels", 27, 394, 8.1), row("weekend road trip itinerary", 15, 221, 9.4)],
+    pages: [row("https://example.com/coastal-travel-guide", 52, 810, 7.3), row("https://example.com/family-beach-hotels", 30, 442, 8.8), row("https://example.com/weekend-itinerary", 17, 260, 9.9)],
   };
 }

@@ -45,9 +45,9 @@ test("removing a site removes only its own records, and never the last site", ()
 
 test("keyword duplicates are checked per site", () => {
   const data = twoSites();
-  assert.equal(hasKeyword(data, "site-demo", " WISATA pantai gunungkidul "), true);
-  assert.equal(hasKeyword(data, "site-demo", "wisata pantai Gunungkidul", "kw-1"), false);
-  assert.equal(hasKeyword(data, "s2", "wisata pantai Gunungkidul"), false);
+  assert.equal(hasKeyword(data, "site-demo", " COASTAL travel guide "), true);
+  assert.equal(hasKeyword(data, "site-demo", "coastal travel guide", "kw-1"), false);
+  assert.equal(hasKeyword(data, "s2", "coastal travel guide"), false);
 });
 
 test("CSV import maps headers, quotes and semicolons, and skips duplicates", () => {
