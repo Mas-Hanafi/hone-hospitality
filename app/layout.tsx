@@ -6,8 +6,8 @@ const body = DM_Sans({ subsets: ["latin"], variable: "--font-body" });
 const heading = Manrope({ subsets: ["latin"], variable: "--font-heading" });
 
 export const metadata: Metadata = {
-  title: "H One SEO Dashboard",
-  description: "A private, human-controlled workspace for SEO research, content planning, and performance insights.",
+  title: "H One Hospitality",
+  description: "Platform SaaS pertumbuhan direct-booking untuk hotel, resort, vila, dan destinasi wisata.",
   robots: { index: false, follow: false },
 };
 

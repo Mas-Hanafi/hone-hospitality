@@ -2,11 +2,14 @@
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
-  AlertTriangle, BookOpen, CalendarDays, ChevronDown, Download, ExternalLink, FileText, Gauge, Globe2, Info,
+  AlertTriangle, BookOpen, Building2, CalendarDays, ChevronDown, Download, ExternalLink, FileText, Gauge, Globe2, Info,
   LayoutDashboard, Link2, LogOut, Menu, Pencil, Plus, Search, Settings, Sparkles, Trash2, Upload, X
 } from "lucide-react";
 import { BrandLockup } from "@/components/brand";
 import { AiProviderSettings, ContentStudio } from "@/components/content-studio";
+import { BillingPanel } from "@/components/billing-panel";
+import { HospitalitySeoPanel } from "@/components/hospitality-seo";
+import { TenantSwitcher } from "@/components/tenant-switcher";
 import { BingSettingsRow, Ga4SettingsRow, IntegrationsHub } from "@/components/integrations";
 import { KeywordIntelligence } from "@/components/keyword-intelligence";
 import { SearchConsoleSettings, SearchPerformance } from "@/components/search-console";
@@ -22,11 +25,12 @@ import {
 import { ApiError, fetchWorkspace, messageOf, storeWorkspace, type SavedWorkspace } from "@/lib/api";
 import { CONNECT_MESSAGES } from "@/lib/search-console";
 
-type NavKey = "overview" | "sites" | "keywords" | "content" | "calendar" | "audit" | "integrations" | "weekly" | "settings";
+type NavKey = "overview" | "hospitality" | "sites" | "keywords" | "content" | "calendar" | "audit" | "integrations" | "weekly" | "settings";
 type Dialog = { type: "site"; site?: Site } | { type: "article"; article?: Article } | { type: "keyword"; keyword: Keyword };
 
 const navKeys: { key: NavKey; en: string; id: string; icon: typeof LayoutDashboard }[] = [
   { key: "overview", en: "Overview", id: "Ringkasan", icon: LayoutDashboard },
+  { key: "hospitality", en: "Hospitality SEO", id: "Hospitality SEO", icon: Building2 },
   { key: "keywords", en: "Keywords", id: "Keyword", icon: Search },
   { key: "content", en: "Content", id: "Konten", icon: FileText },
   { key: "calendar", en: "Calendar", id: "Kalender", icon: CalendarDays },
@@ -306,6 +310,7 @@ export default function Workspace({ initial, canSignOut, demo }: { initial: Save
       <a href="#main-content" className="skip-link">{t("Skip to main content", "Langsung ke konten utama")}</a>
       <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
         <div className="brand-lockup"><BrandLockup/><button className="icon-button mobile-only" onClick={() => setMobileNav(false)} aria-label={t("Close menu", "Tutup menu")}><X size={20}/></button></div>
+        <TenantSwitcher demo={demo} notify={notify}/>
         <div className="site-switcher">
           <div><span>{t("Active website", "Website aktif")}</span><strong>{currentSite.domain}</strong></div>
           <ChevronDown size={16} aria-hidden="true"/>
@@ -343,6 +348,18 @@ export default function Workspace({ initial, canSignOut, demo }: { initial: Save
                 {upcoming.length > 0 && <><h2>{t("Upcoming content", "Konten berikutnya")}</h2><ul className="upcoming-list">{upcoming.map((a) => <li key={a.id}><button onClick={() => openArticleInStudio(a)}><strong>{a.title}</strong><small>{dueLabel(a)}</small></button>{statusTag(a)}</li>)}</ul></>}
               </section>
             </SearchPerformance>
+          </>}
+
+          {active === "hospitality" && <>
+            <PageHeading title={t("Hospitality SEO", "Hospitality SEO")} subtitle={t(`Guest-intent clusters, JSON-LD schema generator, and Local SEO / GBP readiness for ${currentSite.domain}.`, `Cluster intent tamu, generator schema JSON-LD, dan kesiapan Local SEO / GBP untuk ${currentSite.domain}.`)}/>
+            <HospitalitySeoPanel
+              key={currentSite.id}
+              site={currentSite}
+              keywords={keywords}
+              onApplyClusters={applyClusterUpdates}
+              onCreateArticleFromKeyword={createArticleFromKeyword}
+              notify={notify}
+            />
           </>}
 
           {active === "sites" && <>
@@ -443,6 +460,7 @@ export default function Workspace({ initial, canSignOut, demo }: { initial: Save
                 <div className="setting-row"><div><strong>{t("Reset to sample data", "Kembali ke data contoh")}</strong><span>{t("Deletes all websites, keywords, and articles.", "Menghapus semua website, keyword, dan artikel.")}</span></div><button className="button button-danger" onClick={resetDemo}><Trash2 size={15} aria-hidden="true"/> {t("Reset", "Reset")}</button></div>
               </section>
             </div>
+            <BillingPanel demo={demo} notify={notify}/>
             <p className="footnote">{t("Never place API keys or client secrets in code or public repositories. Store them in .env.local or Vercel environment variables.", "Jangan menaruh API key atau client secret di kode maupun repository publik. Simpan di .env.local atau pengaturan Vercel.")}</p>
           </>}
         </div>

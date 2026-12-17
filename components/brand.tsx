@@ -6,7 +6,8 @@ export function BrandLockup() {
   return (
     <span className="brand-name">
       <svg viewBox="0 0 910.5 261.8" aria-hidden="true" fill="currentColor"><path fillRule="evenodd" d={WORDMARK}/></svg>
-      <span className="sr-only">H One </span>SEO<span className="sr-only"> Dashboard</span>
+      <span className="sr-only">H One </span>
+      <span style={{ fontSize: "0.72em", letterSpacing: "-0.01em" }}>Hospitality</span>
     </span>
   );
 }

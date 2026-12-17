@@ -1,0 +1,101 @@
+# H One Hospitality — SaaS Product Roadmap & Schedule
+
+> **Status:** Active (Fase 1 berjalan)  
+> **Updated:** 2026-12-17  
+> **Konvensi coret:** Item selesai ditandai `- [x] ~~Nama item~~ (YYYY-MM-DD)`  
+> **Brand:** Wajib pakai kit H'ONE (`hone-brand`), salin aset ke repo (jangan link eksternal).  
+> **Spec Fase 0:** `docs/HONE_SAAS_PHASE0_SPEC.md`
+
+---
+
+## Ringkasan Suite Produk (Top 5 Prioritas)
+
+Produk dibangun sebagai **ekosistem SaaS H One Hospitality** (multi-tenant, dijual ke hotel/resort/villa/F&B/glamping), bukan tool internal saja. Urutan bangun mempertimbangkan *time-to-market* + fondasi shared (auth, tenant, billing, brand) yang dipakai ulang di semua produk.
+
+| Urutan Bangun | Rank Potensi | Produk H One SaaS | Sumber Ide | Alasan Urutan | Status |
+|---|---|---|---|---|---|
+| **Fase 1 (Aktif)** | #3 | **H One SEO (Hospitality Edition)** | #8 SEO Toolkit SaaS | Codebase `H One SEO Dashboard` sudah ada → paling cepat jadi SaaS pertama (*wedge product*) + sekaligus bangun fondasi multi-tenant & billing H One | `[~]` In Progress (Tahap 0 & Modul 1.2 selesai) |
+| **Fase 2** | #1 | **H One Concierge AI** | #20 AI Chatbot Builder | Tangkap trafik dari SEO/WA/web → ubah pertanyaan tamu 24/7 jadi lead booking; nilai jual SaaS paling mudah dipahami owner hotel | `[ ]` Backlog |
+| **Fase 3** | #2 | **H One Direct Booking** | #12 Appointment Booking SaaS | Tutup funnel jadi transaksi langsung (kamar/vila/spa/MICE/wedding) → potong komisi OTA 15–25% | `[ ]` Backlog |
+| **Fase 4** | #4 | **H One Guest CRM** | #7 CRM for Small Business | Simpan profil tamu, riwayat stay, preferensi, segmen repeat guest dari data Chatbot + Booking | `[ ]` Backlog |
+| **Fase 5** | #5 | **H One Campaigns** | #5 Email/WA Marketing SaaS | Promo musiman, pre-arrival upsell, win-back; butuh data segmen dari Fase 4 | `[ ]` Backlog |
+
+---
+
+## Schedule & Checklist Eksekusi
+
+### Tahap 0 — Pre-Build (SELESAI)
+Spec lengkap terkunci di `docs/HONE_SAAS_PHASE0_SPEC.md`.
+
+- [x] ~~**0.1 Kunci ICP & Validasi Masalah** — Target boutique hotel/resort/villa/destinasi 10–80 unit di ID + 3 pain point utama~~ (2026-12-17)
+- [x] ~~**0.2 Positioning, Packaging & Pricing** — Tier Free/Starter (Rp 299rb)/Pro (Rp 699rb)/Group (Rp 1,499jt), kuota, Midtrans/Xendit + LemonSqueezy/Paddle~~ (2026-12-17)
+- [x] ~~**0.3 Arsitektur Shared SaaS H One** — Skema 1 akun → multi-properti → 5 produk di **Neon Serverless Postgres** + SQL RLS di `db/migrations/0001_hone_saas_neon.sql`~~ (2026-12-17)
+- [x] ~~**0.4 Scope MVP Fase 1 (Cut yang tidak perlu)** — Daftar tegas v1 vs v1.1 terkunci~~ (2026-12-17)
+- [x] ~~**0.5 Cek Legal, API Limit & Biaya Operasional** — Jalur kritis Google OAuth verification & estimasi unit economics (>85% gross margin)~~ (2026-12-17)
+- [x] ~~**0.6 Setup Pilot Customer (#1)** — Rencana pilot 14 hari Drini Park terkunci~~ (2026-12-17)
+
+---
+
+### Fase 1 — H One SEO (Hospitality Edition)
+Target: 3–4 minggu.
+
+- [x] ~~**1.1 Multi-Tenant & Auth Upgrade (Neon Postgres)** — Ubah `H One SEO Dashboard` dari personal app → multi-tenant SaaS~~ (2026-12-17)
+  - [x] ~~Schema SQL Neon-native (`users`, `organizations`, `organization_members`, `subscriptions`, `usage_events`, `properties`, `seo_workspaces`, `gbp_checklists`, `generated_schemas`, `payment_transactions`) + RLS di `db/migrations/0001_hone_saas_neon.sql`~~ (2026-12-17)
+  - [x] ~~Pasang `@neondatabase/serverless`, buat adapter `lib/server/neon.ts`, dan script migrasi `scripts/migrate-neon.mjs`~~ (2026-12-17)
+  - [x] ~~Buat project Neon live `H One Hospitality SaaS` (`twilight-lab-33198154`, `aws-ap-southeast-1`), simpan `DATABASE_URL` di `.env.local`, dan jalankan `npm run db:migrate` (76 statement, 10 tabel aktif)~~ (2026-12-17)
+  - [x] ~~Multi-tenant org/property API (`/api/tenant`, `lib/server/tenant.ts`) + sidebar `TenantSwitcher` (`components/tenant-switcher.tsx`) + live org/tier wiring ke Billing DOKU (`/api/billing/status`)~~ (2026-12-17)
+- [x] ~~**1.2 Modul Hospitality Core** — Dibangun & teruji (`npm test` 60/60, `npm run lint`, `npm run build` lolos)~~ (2026-12-17)
+  - [x] ~~Keyword cluster intent tamu (Rooms/Villas, Staycation, Location/Near Me, MICE, Wedding, F&B/Spa, Direct vs OTA + deteksi risiko OTA) di `lib/hospitality.ts`~~ (2026-12-17)
+  - [x] ~~Schema Markup Generator + validator (`Resort`/`Hotel`/`LodgingBusiness` + `ReserveAction`, `FAQPage`, `Offer`, `Event`) dengan copy `<script type="application/ld+json">`~~ (2026-12-17)
+  - [x] ~~Local SEO & Google Business Profile readiness scorecard (10 item berbobot) + tab **Hospitality SEO** di dashboard (`components/hospitality-seo.tsx`)~~ (2026-12-17)
+- [ ] **1.3 Billing (DOKU Checkout) & Usage Guard**:
+  - [x] ~~Engine DOKU Jokul HMAC-SHA256 signature + verifikasi webhook (`lib/doku.ts`, `lib/doku.test.ts`) + API routes `/api/billing/checkout`, `/api/billing/doku/webhook`, `/api/billing/status`~~ (2026-12-17)
+  - [x] ~~Tier entitlements & usage guard (`lib/entitlements.ts`, `lib/entitlements.test.ts`) + panel UI **H One SaaS Billing (DOKU) & Neon Postgres** di tab Settings (`components/billing-panel.tsx`)~~ (2026-12-17)
+  - [x] ~~DOKU Sandbox (`DOKU_CLIENT_ID` & `DOKU_SECRET_KEY`) tersimpan di `.env.local` & lulus smoke test live (`HTTP 200`, checkout link DOKU staging terbuat + Neon Postgres connected)~~ (2026-12-17)
+  - [ ] Daftarkan webhook URL produksi (`https://<domain>/api/billing/doku/webhook`) di DOKU Dashboard & switch ke `DOKU_ENV=production` saat deploy Vercel
+- [ ] **1.4 Landing Page & Beta Launch**:
+  - [x] ~~Landing page produk **H One Hospitality** (`/landing`) dengan brand H'ONE, 5-produk roadmap, dan pricing DOKU (`app/landing/page.tsx`, `app/landing/landing.css`)~~ (2026-12-17)
+  - [x] ~~Deploy ke Vercel Production (`https://hone-seo-dashboard.vercel.app`) + sync 5 env Neon & DOKU ke Vercel Secrets~~ (2026-12-17)
+  - [ ] Onboarding pilot 14 hari Drini Park + matikan Vercel Deployment Protection saat public launch + ajukan Google OAuth App Verification
+
+---
+
+### Fase 2 — H One Concierge AI (Chatbot WA + Web)
+Target: Setelah Fase 1 punya pilot aktif.
+
+- [ ] **2.1 Knowledge Base per Properti** — Upload rate card, FAQ, fasilitas, SOP, promo.
+- [ ] **2.2 Widget Web + Integrasi WhatsApp Business API** — Balas otomatis 24/7 + handoff ke resepsionis.
+- [ ] **2.3 Lead Capture & Handover** — Simpan pertanyaan calon tamu (tanggal, jumlah orang, kontak) ke inbox/CRM.
+
+---
+
+### Fase 3 — H One Direct Booking
+- [ ] **3.1 Katalog Unit/Layanan & Kalender Ketersediaan** (kamar, vila, spa, paket acara).
+- [ ] **3.2 Checkout & Payment Link** (DP / lunas, konfirmasi otomatis WA/email).
+- [ ] **3.3 Integrasi dengan Concierge AI** (chatbot langsung kirim link booking).
+
+---
+
+### Fase 4 — H One Guest CRM
+- [ ] **4.1 Profil Tamu Terpusat** (gabung data Chatbot + Booking + import CSV).
+- [ ] **4.2 Tagging & Segmentasi** (VIP, repeat guest, family, corporate/MICE, wedding).
+
+---
+
+### Fase 5 — H One Campaigns (Email & WA Marketing)
+- [ ] **5.1 Template Kampanye Hospitality** (pre-arrival, post-stay review, promo low season, win-back).
+- [ ] **5.2 Broadcast Terjadwal & Tracking Konversi**.
+
+---
+
+## Log Perubahan
+- **2026-12-17:** Roadmap & schedule awal dibuat (5 produk SaaS H One Hospitality + Tahap 0 Pre-Build).
+- **2026-12-17:** Tahap 0 (0.1–0.6) selesai & dicoret (`docs/HONE_SAAS_PHASE0_SPEC.md`); Fase 1.2 Modul Hospitality Core (`lib/hospitality.ts`, `lib/hospitality.test.ts`, `components/hospitality-seo.tsx`, `components/workspace.tsx`) selesai & lolos test/lint/build.
+- **2026-12-17:** Keputusan database dipindah dari Supabase ke **Neon Serverless Postgres** (free tier mendukung banyak project + branching, tanpa batas 2 project); migration Neon-native dibuat di `db/migrations/0001_hone_saas_neon.sql`.
+- **2026-12-17:** Payment gateway ditetapkan ke **DOKU Checkout (Jokul)** (konsisten dengan Drini Park Resort web admin). Selesai: `@neondatabase/serverless` + `lib/server/neon.ts` + `scripts/migrate-neon.mjs` + `lib/doku.ts` + `lib/doku.test.ts` + `/api/billing/checkout` + `/api/billing/doku/webhook` (60/60 test, lint & build lolos).
+- **2026-12-17:** Selesai `lib/entitlements.ts` + `lib/entitlements.test.ts` + `/api/billing/status` + UI `components/billing-panel.tsx` di tab Settings (64/64 test, lint & build 28/28 routes lolos).
+- **2026-12-17:** Project Neon live `H One Hospitality SaaS` (`twilight-lab-33198154`, `aws-ap-southeast-1`) dibuat via Neon CLI, `DATABASE_URL` tersimpan di `.env.local`, dan migrasi `npm run db:migrate` berhasil (76 statement, 10 tabel + RLS aktif).
+- **2026-12-17:** DOKU Sandbox live smoke test (`scripts/smoke-billing.mjs`) lulus `HTTP 200` (berhasil membuat link checkout staging DOKU + Neon connected); fix karakter ASCII DOKU di `lib/doku.ts` (`—` → `-`, hapus `#` di `callback_url`); 64/64 test pass.
+- **2026-12-17:** Fase 1.1 selesai penuh — multi-tenant Neon org/property CRUD (`lib/server/neon.ts`, `lib/server/tenant.ts`, `/api/tenant`) + sidebar `TenantSwitcher` (`components/tenant-switcher.tsx`) + live org/plan wiring ke `/api/billing/status` & `components/billing-panel.tsx` (64/64 test, lint & build 29/29 routes lolos).
+- **2026-12-17:** Landing page produk H One SEO (Hospitality Edition) selesai di `/landing` (`app/landing/page.tsx`, `app/landing/landing.css`); 64/64 test, lint & build 30/30 routes (static prerendered) lolos.
+- **2026-12-17:** Rebrand ke **H One Hospitality** (`brand.tsx`, `layout.tsx`, `/landing`, `lib/doku.ts`), fix duplicate org race & `/ bln` nowrap, sync 5 env Neon+DOKU ke Vercel Production, dan deploy LIVE ke `https://hone-seo-dashboard.vercel.app`.
