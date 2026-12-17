@@ -18,7 +18,7 @@
 - [x] Edit and delete sites, keywords, and articles, scoped per site.
 - [x] Backup restore and keyword CSV import.
 - [x] Unit tests for persistence, backup, and import (`npm test`).
-- [ ] Full accessibility review (text size and contrast are still below target).
+- [x] Full accessibility review (text size, contrast, skip link, modal labels, and keyboard navigation).
 
 **Exit criteria:** all current local CRUD actions persist after reload; JSON export can be parsed; mobile and desktop layouts are usable; demo metrics cannot be confused with actual data.
 
@@ -43,48 +43,47 @@ Decision: local SQLite (`node:sqlite`, `data/seo.db`) instead of Supabase, becau
 
 ### Phase 2 — Content Intelligence
 
-- Keyword clustering for user-added terms.
-- Keyword-to-URL map.
-- Content brief template.
-- Prompt templates and provider adapter.
-- Markdown content editor.
-- Human review states and immutable version history.
-- Fact/source checklist.
-- Export article as Markdown.
+- [x] Keyword clustering for user-added terms (local deterministic clustering with human review preview).
+- [x] Keyword-to-URL map with cannibalisation warnings.
+- [x] Content brief template (works offline without AI keys).
+- [x] Prompt templates and server-side provider adapter (`GEMINI_API_KEY` / `OPENAI_API_KEY`, optional).
+- [x] Markdown content editor with safe live preview and word count.
+- [x] Human review states, approval gate, and immutable version history.
+- [x] Fact/source checklist.
+- [x] Export article as Markdown (YAML frontmatter + body + verified references).
 
 **Exit criteria:** a keyword can become an editable brief and a draft; all AI output is labelled; no AI output can publish itself.
 
 ### Phase 3 — Technical SEO crawler
 
-- Crawler runs on an owned/authorised URL only.
-- Check robots.txt before crawl.
-- Conservative rate limit and maximum pages per run.
-- SSRF protection and redirect validation.
-- Parse canonical, title, meta, headings, robots directives, links, alt text, sitemap, status codes.
-- Save audit run and issue evidence.
-- Compare current run with previous run.
+- [x] Crawler runs on an owned/authorised URL only (validated against workspace; refuses `example.com`).
+- [x] Check `robots.txt` before crawl (Allow/Disallow precedence, `Crawl-delay`, `Sitemap`).
+- [x] Conservative rate limit (min 500 ms delay, sequential) and maximum pages per run (1–25).
+- [x] SSRF protection (blocks private/loopback/link-local/metadata IPv4 & IPv6) and redirect validation (max 3 hops, same owned host).
+- [x] Parse canonical, title, meta, headings, robots directives, links, alt text, sitemap, status codes.
+- [x] Save audit run and issue evidence in SQLite (`seo_audits`), plus CSV/JSON export.
+- [x] Compare current run with previous run (new, resolved, and persisted issues).
 
 **Exit criteria:** repeatable audit of a controlled test site; no crawl of private IP ranges; crawler stops at configured limits; user can export findings.
 
 ### Phase 4 — GA4, Bing and backlink data
 
-- GA4 property selection and Data API.
-- Bing Webmaster JSON/REST API adapter.
-- Import/export backlink CSV and provider sync where available.
-- New/lost referring-domain change tracking.
-- Separate observed data from third-party estimates.
+- [x] GA4 property selection and Data API (read-only OAuth scope `analytics.readonly`, observed landing-page sessions/engagement/conversions kept separate from GSC).
+- [x] Bing Webmaster JSON/REST API adapter (`BING_WEBMASTER_API_KEY`, observed query & page stats).
+- [x] Import/export backlink CSV with timestamped snapshots in SQLite (`backlink_snapshots`).
+- [x] New/lost referring-domain change tracking between snapshots.
+- [x] Separate observed data from third-party estimates (`observed`, `estimated`, `manual` labels everywhere).
 
 **Exit criteria:** each provider's data is sourced and time-stamped; quota and disconnect cases are handled.
 
 ### Phase 5 — AI Visibility and Weekly Action Center
 
-- Prompt library by topic/intent.
-- Manual capture first; automated API integrations only where permitted and cost-effective.
-- Capture provider/model/date/location context.
-- Record answer excerpt and cited URLs.
-- Mention/citation rate for the user's fixed prompt sample.
-- Weekly review summary grounded in source metrics.
-- Task generation requires review before becoming an active task.
+- [x] Prompt library by topic/intent (`ai_prompts`).
+- [x] Manual capture first with provider/model/date/location context (`ai_visibility_tests`).
+- [x] Record answer excerpt and validated cited URLs (auto-detects citations on owned domain).
+- [x] Sampled mention/citation rate for the user's fixed prompt sample (explicitly framed as sampled tests, not universal share of voice).
+- [x] Weekly review summary grounded in actual source metrics (GSC, Audit, Content, Backlinks, AI Visibility).
+- [x] Task generation requires human review before becoming an active task (`seo_tasks`).
 
 **Exit criteria:** AI visibility metrics are described as sampled tests, not universal share of voice; weekly recommendations link to evidence.
 

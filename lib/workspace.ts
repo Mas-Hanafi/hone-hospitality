@@ -1,10 +1,75 @@
 export const INTENTS = ["Informational", "Commercial", "Transactional", "Navigational"] as const;
 export const PRIORITIES = ["High", "Medium", "Low"] as const;
 export const STATUSES = ["Idea", "Research", "Draft", "Review", "Ready", "Published"] as const;
+export const CONTENT_ORIGINS = ["manual", "template", "ai_suggestion"] as const;
 
-export type Site = { id: string; name: string; domain: string; createdAt: string; /** Search Console property, once chosen. */ gscProperty?: string };
-export type Keyword = { id: string; siteId: string; term: string; intent: (typeof INTENTS)[number]; cluster: string; priority: (typeof PRIORITIES)[number]; createdAt: string };
-export type Article = { id: string; siteId: string; title: string; keyword: string; status: (typeof STATUSES)[number]; dueDate: string; updatedAt: string };
+export type ContentOrigin = (typeof CONTENT_ORIGINS)[number];
+export type AiMeta = { provider: string; model: string; promptVersion: string; generatedAt: string };
+export type ContentBrief = {
+  audience: string;
+  searchIntent: (typeof INTENTS)[number];
+  angle: string;
+  outline: string[];
+  secondaryKeywords: string[];
+  internalLinks: string[];
+  notes: string;
+  origin: ContentOrigin;
+  aiMeta?: AiMeta;
+  approvedAt?: string;
+};
+export type FactCheckItem = { id: string; claim: string; sourceUrl: string; verified: boolean; note: string };
+export type ArticleVersion = {
+  id: string;
+  versionNumber: number;
+  createdAt: string;
+  note: string;
+  status: (typeof STATUSES)[number];
+  title: string;
+  content: string;
+  origin: ContentOrigin;
+  aiMeta?: AiMeta;
+};
+
+export type Site = {
+  id: string;
+  name: string;
+  domain: string;
+  createdAt: string;
+  /** Search Console property, once chosen. */
+  gscProperty?: string;
+  /** GA4 property resource id (`properties/123456`), once chosen. */
+  ga4PropertyId?: string;
+  /** Bing Webmaster verified site URL, once chosen. */
+  bingSiteUrl?: string;
+};
+export type Keyword = {
+  id: string;
+  siteId: string;
+  term: string;
+  intent: (typeof INTENTS)[number];
+  cluster: string;
+  priority: (typeof PRIORITIES)[number];
+  targetUrl?: string;
+  createdAt: string;
+};
+export type Article = {
+  id: string;
+  siteId: string;
+  title: string;
+  slug?: string;
+  targetUrl?: string;
+  keyword: string;
+  status: (typeof STATUSES)[number];
+  dueDate: string;
+  updatedAt: string;
+  brief?: ContentBrief;
+  content?: string;
+  contentOrigin?: ContentOrigin;
+  aiMeta?: AiMeta;
+  approvedAt?: string;
+  factChecks?: FactCheckItem[];
+  versions?: ArticleVersion[];
+};
 /** `sites` always holds at least one entry, and every keyword and article belongs to one of them. */
 export type AppData = { sites: Site[]; activeSiteId: string; keywords: Keyword[]; articles: Article[] };
 
@@ -53,10 +118,61 @@ export function isCalendarDate(v: unknown): v is string {
   return !Number.isNaN(date.getTime()) && localDate(date) === v;
 }
 const oneOf = (list: readonly string[], v: unknown) => typeof v === "string" && list.includes(v);
+const isStringList = (v: unknown): v is string[] => Array.isArray(v) && v.every((item) => typeof item === "string");
+const isAiMeta = (v: unknown): v is AiMeta => isObject(v) && isText(v.provider) && isText(v.model) && isText(v.promptVersion) && isTimestamp(v.generatedAt);
+const isBrief = (v: unknown): v is ContentBrief => isObject(v)
+  && typeof v.audience === "string"
+  && oneOf(INTENTS, v.searchIntent)
+  && typeof v.angle === "string"
+  && isStringList(v.outline)
+  && isStringList(v.secondaryKeywords)
+  && isStringList(v.internalLinks)
+  && typeof v.notes === "string"
+  && oneOf(CONTENT_ORIGINS, v.origin)
+  && (v.aiMeta === undefined || isAiMeta(v.aiMeta))
+  && (v.approvedAt === undefined || isTimestamp(v.approvedAt));
+const isFactCheck = (v: unknown): v is FactCheckItem => isObject(v)
+  && isText(v.id)
+  && typeof v.claim === "string"
+  && typeof v.sourceUrl === "string"
+  && typeof v.verified === "boolean"
+  && typeof v.note === "string";
+const isVersion = (v: unknown): v is ArticleVersion => isObject(v)
+  && isText(v.id)
+  && typeof v.versionNumber === "number" && Number.isInteger(v.versionNumber) && v.versionNumber >= 1
+  && isTimestamp(v.createdAt)
+  && typeof v.note === "string"
+  && oneOf(STATUSES, v.status)
+  && isText(v.title)
+  && typeof v.content === "string"
+  && oneOf(CONTENT_ORIGINS, v.origin)
+  && (v.aiMeta === undefined || isAiMeta(v.aiMeta));
 
-const isSite = (v: unknown) => isObject(v) && isText(v.id) && isText(v.name) && isText(v.domain) && isTimestamp(v.createdAt) && (v.gscProperty === undefined || isText(v.gscProperty));
-const isKeyword = (v: unknown) => isObject(v) && isText(v.id) && isText(v.term) && oneOf(INTENTS, v.intent) && typeof v.cluster === "string" && oneOf(PRIORITIES, v.priority) && isTimestamp(v.createdAt);
-const isArticle = (v: unknown) => isObject(v) && isText(v.id) && isText(v.title) && typeof v.keyword === "string" && oneOf(STATUSES, v.status) && isCalendarDate(v.dueDate) && isTimestamp(v.updatedAt);
+const isSite = (v: unknown) => isObject(v)
+  && isText(v.id)
+  && isText(v.name)
+  && isText(v.domain)
+  && isTimestamp(v.createdAt)
+  && (v.gscProperty === undefined || isText(v.gscProperty))
+  && (v.ga4PropertyId === undefined || isText(v.ga4PropertyId))
+  && (v.bingSiteUrl === undefined || isText(v.bingSiteUrl));
+const isKeyword = (v: unknown) => isObject(v) && isText(v.id) && isText(v.term) && oneOf(INTENTS, v.intent) && typeof v.cluster === "string" && oneOf(PRIORITIES, v.priority) && isTimestamp(v.createdAt) && (v.targetUrl === undefined || typeof v.targetUrl === "string");
+const isArticle = (v: unknown) => isObject(v)
+  && isText(v.id)
+  && isText(v.title)
+  && typeof v.keyword === "string"
+  && oneOf(STATUSES, v.status)
+  && isCalendarDate(v.dueDate)
+  && isTimestamp(v.updatedAt)
+  && (v.slug === undefined || typeof v.slug === "string")
+  && (v.targetUrl === undefined || typeof v.targetUrl === "string")
+  && (v.brief === undefined || isBrief(v.brief))
+  && (v.content === undefined || typeof v.content === "string")
+  && (v.contentOrigin === undefined || oneOf(CONTENT_ORIGINS, v.contentOrigin))
+  && (v.aiMeta === undefined || isAiMeta(v.aiMeta))
+  && (v.approvedAt === undefined || isTimestamp(v.approvedAt))
+  && (v.factChecks === undefined || (Array.isArray(v.factChecks) && v.factChecks.every(isFactCheck)))
+  && (v.versions === undefined || (Array.isArray(v.versions) && v.versions.every(isVersion)));
 
 /**
  * Reads a workspace sent by the browser or a backup file. Returns null when anything is malformed, so the caller can
@@ -84,6 +200,46 @@ export function normalizeDomain(input: string): string | null {
     if (!/^https?:$/.test(protocol)) return null;
     return /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/.test(hostname) ? hostname : null;
   } catch { return null; }
+}
+
+/**
+ * Normalizes a target URL for keyword-to-URL mapping. Accepts a relative path (`/panduan-pantai`)
+ * or an `http(s)` URL (reduced to its normalized path + query). Rejects protocol-relative or script URLs.
+ */
+export function normalizeTargetUrl(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("//") || /\s/.test(trimmed)) return null;
+  if (trimmed.startsWith("/")) {
+    try {
+      const parsed = new URL(`https://example.invalid${trimmed}`);
+      const clean = `${parsed.pathname}${parsed.search}`.replace(/\/+$/, "") || "/";
+      return clean;
+    } catch { return null; }
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (!/^https?:$/.test(parsed.protocol)) return null;
+    const clean = `${parsed.pathname}${parsed.search}`.replace(/\/+$/, "") || "/";
+    return clean;
+  } catch { return null; }
+}
+
+/** Validates an external citation/source URL (empty is allowed). */
+export function isSafeHttpUrl(input: string): boolean {
+  const trimmed = input.trim();
+  if (!trimmed) return true;
+  try { return /^https?:$/.test(new URL(trimmed).protocol); } catch { return false; }
+}
+
+export function slugify(input: string): string {
+  return input
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80) || "artikel";
 }
 
 /** Removes a site with its keywords and articles. The last site cannot be removed. */
@@ -140,8 +296,14 @@ export function importKeywords(data: AppData, siteId: string, csv: string): { da
   const termColumn = header.findIndex((cell) => TERM_HEADERS.includes(cell));
   const hasHeader = termColumn >= 0;
   const columns = hasHeader
-    ? { term: termColumn, intent: header.findIndex((h) => ["intent", "search intent"].includes(h)), cluster: header.findIndex((h) => ["cluster", "topic cluster"].includes(h)), priority: header.indexOf("priority") }
-    : { term: 0, intent: 1, cluster: 2, priority: 3 };
+    ? {
+        term: termColumn,
+        intent: header.findIndex((h) => ["intent", "search intent"].includes(h)),
+        cluster: header.findIndex((h) => ["cluster", "topic cluster"].includes(h)),
+        priority: header.indexOf("priority"),
+        targetUrl: header.findIndex((h) => ["url", "target url", "target_url", "halaman"].includes(h)),
+      }
+    : { term: 0, intent: 1, cluster: 2, priority: 3, targetUrl: 4 };
   const match = <T extends string>(list: readonly T[], value: string | undefined, fallback: T) => list.find((item) => item.toLowerCase() === value?.toLowerCase()) ?? fallback;
 
   const seen = new Set(data.keywords.filter((k) => k.siteId === siteId).map((k) => k.term.trim().toLowerCase()));
@@ -152,7 +314,18 @@ export function importKeywords(data: AppData, siteId: string, csv: string): { da
     const term = row[columns.term] ?? "";
     if (!term || seen.has(term.toLowerCase())) continue;
     seen.add(term.toLowerCase());
-    added.push({ id: uid("kw"), siteId, term, intent: match(INTENTS, row[columns.intent], "Informational"), cluster: row[columns.cluster] || "Uncategorized", priority: match(PRIORITIES, row[columns.priority], "Medium"), createdAt });
+    const rawUrl = columns.targetUrl >= 0 ? row[columns.targetUrl] ?? "" : "";
+    const targetUrl = rawUrl ? normalizeTargetUrl(rawUrl) ?? undefined : undefined;
+    added.push({
+      id: uid("kw"),
+      siteId,
+      term,
+      intent: match(INTENTS, row[columns.intent], "Informational"),
+      cluster: row[columns.cluster] || "Uncategorized",
+      priority: match(PRIORITIES, row[columns.priority], "Medium"),
+      ...(targetUrl ? { targetUrl } : {}),
+      createdAt,
+    });
   }
   return { data: { ...data, keywords: [...added, ...data.keywords] }, added: added.length, skipped: body.length - added.length };
 }

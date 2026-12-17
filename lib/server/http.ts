@@ -42,7 +42,7 @@ export function returnToApp(code: string) { return new URL(`/?google=${encodeURI
 export function beginGoogle(request: Request, purpose: Purpose) {
   try {
     assertOwnPage(request);
-    if (purpose === "connect") assertSignedIn(request);
+    if (purpose === "connect" || purpose === "connect_ga4") assertSignedIn(request);
     const { url, state, verifier } = startAuthorization(purpose);
     const response = NextResponse.redirect(url, 303);
     // Lax, because the callback arrives as a top-level navigation from accounts.google.com.

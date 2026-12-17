@@ -4,6 +4,7 @@ import { deleteToken, readEncryptedToken, saveSync, writeEncryptedToken, type Br
 
 const LOGIN_SCOPE = "openid email";
 const SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
+export const GA4_SCOPE = "https://www.googleapis.com/auth/analytics.readonly";
 const API = "https://www.googleapis.com/webmasters/v3";
 const HISTORY_DAYS = 480; // Search Console keeps 16 months.
 const USUAL_LAG_DAYS = 3; // Final data is normally two to three days behind.
@@ -51,8 +52,8 @@ export async function connectionStatus() {
   return { configured, connected: configured && await readEncryptedToken() !== null };
 }
 
-/** "login" only asks who is signing in to the dashboard; "connect" asks for Search Console access. */
-export type Purpose = "login" | "connect";
+/** "login" only asks who is signing in; "connect" asks for Search Console; "connect_ga4" adds GA4 read-only. */
+export type Purpose = "login" | "connect" | "connect_ga4";
 export function startAuthorization(purpose: Purpose) {
   const state = randomBytes(24).toString("base64url");
   const verifier = randomBytes(48).toString("base64url");
@@ -62,7 +63,9 @@ export function startAuthorization(purpose: Purpose) {
     redirect_uri: redirectUri(),
     response_type: "code",
     // Google only repeats the refresh token when consent is shown again.
-    ...(purpose === "login" ? { scope: LOGIN_SCOPE, prompt: "select_account" } : { scope: SCOPE, access_type: "offline", prompt: "consent" }),
+    ...(purpose === "login"
+      ? { scope: LOGIN_SCOPE, prompt: "select_account" }
+      : { scope: purpose === "connect_ga4" ? `${SCOPE} ${GA4_SCOPE}` : SCOPE, access_type: "offline", prompt: "consent" }),
     state,
     code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     code_challenge_method: "S256",
@@ -92,10 +95,12 @@ export async function finishLogin(code: string, verifier: string) {
   if (claims.aud !== requireCredentials().id || claims.email_verified !== true || claims.email?.toLowerCase() !== owner) throw new GoogleError("not_owner", "Akun Google ini bukan pemilik dashboard.");
 }
 
-export async function finishAuthorization(code: string, verifier: string) {
+export async function finishAuthorization(code: string, verifier: string, purpose: Purpose = "connect") {
   const { ok, body } = await tokenRequest({ grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: redirectUri() });
   if (!ok || !body.refresh_token) throw new GoogleError("exchange", "Google menolak proses login. Periksa Client ID dan Client Secret.");
-  if (!body.scope?.split(" ").includes(SCOPE)) throw new GoogleError("scope", "Izin baca Search Console belum dicentang.");
+  const granted = body.scope?.split(" ") ?? [];
+  if (!granted.includes(SCOPE)) throw new GoogleError("scope", "Izin baca Search Console belum dicentang.");
+  if (purpose === "connect_ga4" && !granted.includes(GA4_SCOPE)) throw new GoogleError("scope", "Izin baca Google Analytics 4 belum dicentang.");
   await writeEncryptedToken(encrypt(body.refresh_token));
 }
 
@@ -117,6 +122,7 @@ async function accessToken() {
   }
   throw new GoogleError("refresh", "Google menolak permintaan. Periksa Client ID dan Client Secret.");
 }
+export { accessToken as getGoogleAccessToken };
 
 export async function disconnect() {
   let token: string | null = null;

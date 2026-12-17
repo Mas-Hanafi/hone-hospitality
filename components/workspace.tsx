@@ -2,20 +2,26 @@
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
-  AlertTriangle, CalendarDays, ChevronDown, Download, ExternalLink, FileText, Gauge, Globe2, Info,
-  LayoutDashboard, LogOut, Menu, Pencil, Plus, Search, Settings, Trash2, Upload, X
+  AlertTriangle, BookOpen, CalendarDays, ChevronDown, Download, ExternalLink, FileText, Gauge, Globe2, Info,
+  LayoutDashboard, Link2, LogOut, Menu, Pencil, Plus, Search, Settings, Sparkles, Trash2, Upload, X
 } from "lucide-react";
 import { BrandLockup } from "@/components/brand";
+import { AiProviderSettings, ContentStudio } from "@/components/content-studio";
+import { BingSettingsRow, Ga4SettingsRow, IntegrationsHub } from "@/components/integrations";
+import { KeywordIntelligence } from "@/components/keyword-intelligence";
 import { SearchConsoleSettings, SearchPerformance } from "@/components/search-console";
-import { ChecklistRow, EmptyState, IntegrationRow, Modal, PageHeading, PanelHeading, TaskLink } from "@/components/ui";
+import { SeoAuditPanel } from "@/components/seo-audit";
+import { EmptyState, IntegrationRow, Modal, PageHeading, PanelHeading, TaskLink } from "@/components/ui";
+import { VisibilityWeeklyCenter } from "@/components/visibility-weekly";
+import { buildTemplateBrief } from "@/lib/content";
 import {
   addDays, createSeed, DEMO_DOMAIN, hasKeyword, importKeywords, INTENTS, isCalendarDate, localDate, normalizeDomain,
-  parseWorkspace, PRIORITIES, removeSite, STATUSES, uid, type AppData, type Article, type Keyword, type Site
+  normalizeTargetUrl, parseWorkspace, PRIORITIES, removeSite, slugify, STATUSES, uid, type AppData, type Article, type Keyword, type Site
 } from "@/lib/workspace";
 import { ApiError, fetchWorkspace, messageOf, storeWorkspace, type SavedWorkspace } from "@/lib/api";
 import { CONNECT_MESSAGES } from "@/lib/search-console";
 
-type NavKey = "overview" | "sites" | "keywords" | "content" | "calendar" | "audit" | "settings";
+type NavKey = "overview" | "sites" | "keywords" | "content" | "calendar" | "audit" | "integrations" | "weekly" | "settings";
 type Dialog = { type: "site"; site?: Site } | { type: "article"; article?: Article } | { type: "keyword"; keyword: Keyword };
 
 const navItems: { key: NavKey; label: string; icon: typeof LayoutDashboard }[] = [
@@ -24,6 +30,8 @@ const navItems: { key: NavKey; label: string; icon: typeof LayoutDashboard }[] =
   { key: "content", label: "Konten", icon: FileText },
   { key: "calendar", label: "Kalender", icon: CalendarDays },
   { key: "audit", label: "Audit", icon: Gauge },
+  { key: "integrations", label: "Data & Link", icon: Link2 },
+  { key: "weekly", label: "AI & Mingguan", icon: Sparkles },
   { key: "sites", label: "Website", icon: Globe2 },
   { key: "settings", label: "Pengaturan", icon: Settings },
 ];
@@ -54,6 +62,7 @@ export default function Workspace({ initial, canSignOut, demo }: { initial: Save
   const [notice, setNotice] = useState(googleResult ? CONNECT_MESSAGES[googleResult] ?? "Login Google gagal. Detailnya ada di log server." : "");
   const [active, setActive] = useState<NavKey>(() => googleResult ? "settings" : pageFromAddress());
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [openArticleId, setOpenArticleId] = useState<string | null>(null);
   const [mobileNav, setMobileNav] = useState(false);
   const [saveError, setSaveError] = useState("");
   const version = useRef(initial.version);
@@ -67,9 +76,11 @@ export default function Workspace({ initial, canSignOut, demo }: { initial: Save
 
   useEffect(() => {
     function onHashChange() { setActive(pageFromAddress()); setMobileNav(false); window.scrollTo(0, 0); }
+    function onKeyDown(e: KeyboardEvent) { if (e.key === "Escape" && mobileNav) setMobileNav(false); }
     window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
-  }, []);
+    window.addEventListener("keydown", onKeyDown);
+    return () => { window.removeEventListener("hashchange", onHashChange); window.removeEventListener("keydown", onKeyDown); };
+  }, [mobileNav]);
 
   // Pick up changes made on another device or tab when the owner comes back to this one.
   useEffect(() => {
@@ -155,32 +166,90 @@ export default function Workspace({ initial, canSignOut, demo }: { initial: Save
   function chooseProperty(property: string) {
     if (property !== currentSite.gscProperty) save({ ...data, sites: data.sites.map((s) => s.id === currentSite.id ? { ...s, gscProperty: property } : s) }, "Properti Search Console disimpan.");
   }
-  function activateSite(site: Site) { save({ ...data, activeSiteId: site.id }, `${site.domain} menjadi website aktif.`); }
+  function chooseGa4Property(ga4PropertyId: string) {
+    if (ga4PropertyId !== currentSite.ga4PropertyId) save({ ...data, sites: data.sites.map((s) => s.id === currentSite.id ? { ...s, ga4PropertyId } : s) }, "Properti GA4 disimpan.");
+  }
+  function chooseBingSite(bingSiteUrl: string) {
+    if (bingSiteUrl !== currentSite.bingSiteUrl) save({ ...data, sites: data.sites.map((s) => s.id === currentSite.id ? { ...s, bingSiteUrl } : s) }, "URL situs Bing disimpan.");
+  }
+  function activateSite(site: Site) { setOpenArticleId(null); save({ ...data, activeSiteId: site.id }, `${site.domain} menjadi website aktif.`); }
   function submitArticle(e: FormEvent<HTMLFormElement>, article?: Article) {
     e.preventDefault();
     const form = e.currentTarget;
     const title = textOf(form, "title");
     const dueDate = textOf(form, "dueDate");
+    const targetUrl = normalizeTargetUrl(textOf(form, "targetUrl"));
     if (!title) return showFieldError(form, "title", "Isi judul artikel.");
     if (!isCalendarDate(dueDate)) return showFieldError(form, "dueDate", "Isi tanggal yang valid.");
-    const fields = { title, keyword: textOf(form, "keyword"), dueDate, updatedAt: new Date().toISOString() };
+    if (targetUrl === null) return showFieldError(form, "targetUrl", "Gunakan path seperti /judul-artikel atau URL https://.");
+    const fields = { title, slug: article?.slug || slugify(title), targetUrl: targetUrl || undefined, keyword: textOf(form, "keyword"), dueDate, updatedAt: new Date().toISOString() };
     setDialog(null);
     if (article) return save({ ...data, articles: data.articles.map((a) => a.id === article.id ? { ...a, ...fields } : a) }, "Artikel diperbarui.");
+    const created: Article = { ...fields, id: uid("article"), siteId: currentSite.id, status: "Idea" };
     go("content");
-    save({ ...data, articles: [{ ...fields, id: uid("article"), siteId: currentSite.id, status: "Idea" }, ...data.articles] }, "Ide artikel berhasil disimpan.");
+    save({ ...data, articles: [created, ...data.articles] }, "Ide artikel berhasil disimpan.");
+  }
+  function saveArticle(updated: Article, message: string) {
+    save({ ...data, articles: data.articles.map((a) => a.id === updated.id ? updated : a) }, message);
+  }
+  function openArticleInStudio(article: Article) {
+    setOpenArticleId(article.id);
+    if (active !== "content") go("content");
+  }
+  function createArticleFromKeyword(seed: { title: string; keyword: string; intent: Keyword["intent"]; cluster: string; targetUrl?: string }) {
+    const now = new Date().toISOString();
+    const slug = slugify(seed.title);
+    const brief = buildTemplateBrief({
+      title: seed.title,
+      keyword: seed.keyword,
+      intent: seed.intent,
+      cluster: seed.cluster,
+      siteKeywords: keywords,
+      siteArticles: articles,
+    });
+    const created: Article = {
+      id: uid("article"),
+      siteId: currentSite.id,
+      title: seed.title,
+      slug,
+      targetUrl: seed.targetUrl || `/${slug}`,
+      keyword: seed.keyword,
+      status: "Research",
+      dueDate: addDays(7),
+      updatedAt: now,
+      brief,
+    };
+    setOpenArticleId(created.id);
+    go("content");
+    save({ ...data, articles: [created, ...data.articles] }, "Artikel & brief template dibuat. Siap diedit di Content Studio.");
+  }
+  function applyClusterUpdates(updates: { keywordId: string; cluster: string }[]) {
+    const map = new Map(updates.map((u) => [u.keywordId, u.cluster]));
+    save({ ...data, keywords: data.keywords.map((k) => map.has(k.id) ? { ...k, cluster: map.get(k.id)! } : k) }, `${updates.length} keyword berhasil dikelompokkan.`);
   }
   function submitKeyword(e: FormEvent<HTMLFormElement>, keyword?: Keyword) {
     e.preventDefault();
     const form = e.currentTarget;
     const term = textOf(form, "term");
+    const targetUrl = normalizeTargetUrl(textOf(form, "targetUrl"));
     if (!term) return showFieldError(form, "term", "Isi keyword.");
     if (hasKeyword(data, currentSite.id, term, keyword?.id)) return showFieldError(form, "term", "Keyword ini sudah ada untuk website ini.");
-    const fields = { term, intent: textOf(form, "intent") as Keyword["intent"], cluster: textOf(form, "cluster") || "Uncategorized", priority: textOf(form, "priority") as Keyword["priority"] };
+    if (targetUrl === null) return showFieldError(form, "targetUrl", "Gunakan path seperti /panduan-pantai atau URL https://.");
+    const fields = {
+      term,
+      intent: textOf(form, "intent") as Keyword["intent"],
+      cluster: textOf(form, "cluster") || "Uncategorized",
+      priority: textOf(form, "priority") as Keyword["priority"],
+      ...(targetUrl ? { targetUrl } : { targetUrl: undefined }),
+    };
     if (keyword) {
       setDialog(null);
       return save({ ...data, keywords: data.keywords.map((k) => k.id === keyword.id ? { ...k, ...fields } : k) }, "Keyword diperbarui.");
     }
-    for (const name of ["term", "cluster"]) (form.elements.namedItem(name) as HTMLInputElement).value = "";
+    for (const name of ["term", "cluster", "targetUrl"]) {
+      const el = form.elements.namedItem(name) as HTMLInputElement | null;
+      if (el) el.value = "";
+    }
     save({ ...data, keywords: [{ ...fields, id: uid("kw"), siteId: currentSite.id, createdAt: new Date().toISOString() }, ...data.keywords] }, "Keyword berhasil ditambahkan.");
   }
   function updateArticleStatus(id: string, status: Article["status"]) {
@@ -220,12 +289,14 @@ export default function Workspace({ initial, canSignOut, demo }: { initial: Save
     if (confirm("Ganti semua website, keyword, dan artikel dengan data contoh, di semua perangkat? Tindakan ini tidak dapat dibatalkan. Unduh cadangan dulu kalau datanya masih diperlukan.")) save(createSeed(), "Data demo berhasil dipulihkan.");
   }
 
+  const openArticle = openArticleId ? articles.find((a) => a.id === openArticleId) ?? null : null;
   const statusTag = (a: Article) => <span className={statusClass(a.status)}>{STATUS_LABELS[a.status]}</span>;
   const dueLabel = (a: Article) => <span className={isLate(a) ? "late" : undefined}>{formatDate(a.dueDate)}{isLate(a) && " · terlambat"}</span>;
-  const newArticle = <button className="button button-primary" onClick={() => setDialog({ type: "article" })}><Plus size={16}/> Artikel baru</button>;
+  const newArticle = <button className="button button-primary" onClick={() => setDialog({ type: "article" })}><Plus size={16} aria-hidden="true"/> Artikel baru</button>;
 
   return (
     <div className="app-shell">
+      <a href="#main-content" className="skip-link">Langsung ke konten utama</a>
       <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
         <div className="brand-lockup"><BrandLockup/><button className="icon-button mobile-only" onClick={() => setMobileNav(false)} aria-label="Tutup menu"><X size={20}/></button></div>
         <div className="site-switcher">
@@ -236,18 +307,18 @@ export default function Workspace({ initial, canSignOut, demo }: { initial: Save
         <nav className="side-nav" aria-label="Menu utama">
           {navItems.map(({ key, label, icon: Icon }) => {
             const total = key === "keywords" ? keywords.length : key === "content" ? articles.length : 0;
-            return <a key={key} href={`#${key}`} className="nav-link" aria-current={active === key ? "page" : undefined} onClick={() => setMobileNav(false)}><Icon size={18} aria-hidden="true"/><span>{label}</span>{total > 0 && <span className="nav-count">{total}</span>}</a>;
+            return <a key={key} href={`#${key}`} className="nav-link" aria-current={active === key ? "page" : undefined} onClick={() => { setMobileNav(false); if (key === "content") setOpenArticleId(null); }}><Icon size={18} aria-hidden="true"/><span>{label}</span>{total > 0 && <span className="nav-count">{total}</span>}</a>;
           })}
         </nav>
-        <div className="sidebar-bottom"><button className="button button-quiet" onClick={exportData}><Download size={15}/> Unduh cadangan</button>{canSignOut && <form action="/api/auth/logout" method="post"><button className="button button-quiet"><LogOut size={15}/> Keluar</button></form>}</div>
+        <div className="sidebar-bottom"><button className="button button-quiet" onClick={exportData}><Download size={15} aria-hidden="true"/> Unduh cadangan</button>{canSignOut && <form action="/api/auth/logout" method="post"><button className="button button-quiet"><LogOut size={15} aria-hidden="true"/> Keluar</button></form>}</div>
       </aside>
       {mobileNav && <button className="mobile-scrim" onClick={() => setMobileNav(false)} aria-label="Tutup menu"/>}
 
-      <main className="main-area">
+      <main id="main-content" className="main-area" tabIndex={-1}>
         <div className="mobile-bar"><button className="icon-button" onClick={() => setMobileNav(true)} aria-label="Buka menu" aria-expanded={mobileNav}><Menu size={20}/></button><BrandLockup/></div>
         <div className="page-content">
-          {demo && <div className="notice"><Info size={18}/><div><strong>Mode demo</strong><span>Semua data di sini contoh. Perubahan hilang saat halaman dimuat ulang.</span></div><a className="button button-secondary" href="https://github.com/Mas-Hanafi/hone-seo-dashboard">Kode sumber</a></div>}
-          {saveError && <div className="notice" role="alert"><AlertTriangle size={18}/><div><strong>Perubahan terakhir belum tersimpan</strong><span>{saveError} Jangan tutup halaman ini dulu.</span></div><button className="button button-secondary" onClick={() => save(data, "Perubahan tersimpan.")}>Simpan lagi</button></div>}
+          {demo && <div className="notice"><Info size={18} aria-hidden="true"/><div><strong>Mode demo</strong><span>Semua data di sini contoh. Perubahan hilang saat halaman dimuat ulang.</span></div><a className="button button-secondary" href="https://github.com/Mas-Hanafi/hone-seo-dashboard">Kode sumber</a></div>}
+          {saveError && <div className="notice" role="alert"><AlertTriangle size={18} aria-hidden="true"/><div><strong>Perubahan terakhir belum tersimpan</strong><span>{saveError} Jangan tutup halaman ini dulu.</span></div><button className="button button-secondary" onClick={() => save(data, "Perubahan tersimpan.")}>Simpan lagi</button></div>}
           {active === "overview" && <>
             <PageHeading title={currentSite.domain} subtitle="Performa di Google dan pekerjaan konten berikutnya." action={newArticle}/>
             {isDemo && <div className="notice"><AlertTriangle size={18}/><div><strong>Ini data contoh</strong><span>Angka, keyword, dan artikel di bawah bukan data sungguhan. Tambahkan website Anda untuk melihat data Google Search Console.</span></div><a className="button button-secondary" href="#sites">Tambah website</a></div>}
@@ -272,21 +343,58 @@ export default function Workspace({ initial, canSignOut, demo }: { initial: Save
           </>}
 
           {active === "keywords" && <>
-            <PageHeading title="Keyword" subtitle={`Keyword yang ditargetkan untuk ${currentSite.domain}.`} action={<><button className="button button-secondary" onClick={() => csvInput.current?.click()}><Upload size={15}/> Impor CSV</button><input ref={csvInput} type="file" accept=".csv,text/csv" hidden onChange={importCsv}/></>}/>
-            <section className="panel"><form className="keyword-form" onSubmit={(e) => submitKeyword(e)}><KeywordFields/><button className="button button-primary" type="submit"><Plus size={16}/> Tambah</button></form></section>
-            <section className="panel">{keywords.length ? <div className="table-wrap"><table className="keyword-table"><thead><tr><th>Keyword</th><th>Maksud pencarian</th><th>Topik</th><th>Prioritas</th><th><span className="sr-only">Tindakan</span></th></tr></thead><tbody>{keywords.map((k) => <tr key={k.id}><td><strong>{k.term}</strong></td><td>{INTENT_LABELS[k.intent]}</td><td>{k.cluster === "Uncategorized" ? "Tanpa topik" : k.cluster}</td><td><span className={`priority-${k.priority.toLowerCase()}`}>{PRIORITY_LABELS[k.priority]}</span></td><td><div className="row-actions"><button className="icon-button" onClick={() => setDialog({ type: "keyword", keyword: k })} title="Ubah keyword" aria-label={`Ubah ${k.term}`}><Pencil size={16}/></button><button className="icon-button row-delete" onClick={() => deleteKeyword(k)} title="Hapus keyword" aria-label={`Hapus ${k.term}`}><Trash2 size={16}/></button></div></td></tr>)}</tbody></table></div> : <EmptyState title="Belum ada keyword" text="Isi formulir di atas, atau impor CSV dengan kolom Keyword, Intent, Cluster, dan Priority."/>}</section>
-            <p className="footnote">Prioritas adalah penilaian Anda sendiri, bukan volume pencarian atau tingkat kesulitan; data itu belum terhubung. Saat impor CSV, intent dan priority yang kosong diisi Informasional dan Sedang, jadi periksa lagi setelahnya.</p>
+            <PageHeading title="Keyword" subtitle={`Keyword, cluster topik, dan peta URL untuk ${currentSite.domain}.`} action={<><button className="button button-secondary" onClick={() => csvInput.current?.click()}><Upload size={15} aria-hidden="true"/> Impor CSV</button><input ref={csvInput} type="file" accept=".csv,text/csv" hidden onChange={importCsv}/></>}/>
+            <section className="panel"><form className="keyword-form" onSubmit={(e) => submitKeyword(e)}><KeywordFields/><button className="button button-primary" type="submit"><Plus size={16} aria-hidden="true"/> Tambah</button></form></section>
+            <KeywordIntelligence
+              keywords={keywords}
+              articles={articles}
+              onEditKeyword={(keyword) => setDialog({ type: "keyword", keyword })}
+              onDeleteKeyword={deleteKeyword}
+              onApplyClusters={applyClusterUpdates}
+              onCreateArticleFromKeyword={createArticleFromKeyword}
+              onOpenArticle={openArticleInStudio}
+            />
+            <p className="footnote">Prioritas adalah penilaian Anda sendiri, bukan volume pencarian atau tingkat kesulitan; data itu belum terhubung. Saat impor CSV, kolom Keyword, Intent, Cluster, Priority, dan Target URL dikenali otomatis.</p>
           </>}
 
-          {active === "content" && <>
-            <PageHeading title="Konten" subtitle={articles.length ? `${articles.length} artikel · ${count("Review")} menunggu review · ${count("Published")} terbit` : "Ide, draf, dan artikel siap terbit."} action={newArticle}/>
-            <section className="panel list">{articles.map((a) => <div className="list-row" key={a.id}>
-              <div className="list-main"><strong>{a.title}</strong><span>{a.keyword || "Belum ada keyword utama"}</span></div>
-              <span className="list-meta">{dueLabel(a)}</span>
-              <select className={`status-select ${statusClass(a.status)}`} value={a.status} onChange={(e) => updateArticleStatus(a.id, e.target.value as Article["status"])} aria-label={`Status ${a.title}`}>{STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}</select>
-              <div className="row-actions"><button className="icon-button" onClick={() => setDialog({ type: "article", article: a })} title="Ubah artikel" aria-label={`Ubah ${a.title}`}><Pencil size={16}/></button><button className="icon-button row-delete" onClick={() => deleteArticle(a)} title="Hapus artikel" aria-label={`Hapus ${a.title}`}><Trash2 size={16}/></button></div>
-            </div>)}{!articles.length && <EmptyState title="Belum ada artikel" text="Catat ide artikel beserta tanggal targetnya, lalu ubah statusnya sampai terbit."/>}</section>
-          </>}
+          {active === "content" && (openArticle ? (
+            <ContentStudio
+              key={openArticle.id}
+              article={openArticle}
+              site={currentSite}
+              siteKeywords={keywords}
+              siteArticles={articles}
+              demo={demo}
+              onSaveArticle={saveArticle}
+              onBack={() => setOpenArticleId(null)}
+              notify={notify}
+            />
+          ) : <>
+            <PageHeading title="Konten" subtitle={articles.length ? `${articles.length} artikel · ${count("Review")} menunggu review · ${count("Published")} terbit` : "Brief, editor Markdown, cek fakta, dan riwayat versi."} action={newArticle}/>
+            <section className="panel list">{articles.map((a) => {
+              const hasAi = a.contentOrigin === "ai_suggestion" || a.brief?.origin === "ai_suggestion";
+              const versionCount = a.versions?.length ?? 0;
+              return <div className="list-row" key={a.id}>
+                <div className="list-main">
+                  <button type="button" className="article-title-btn" onClick={() => openArticleInStudio(a)}><strong>{a.title}</strong></button>
+                  <span>
+                    {a.keyword || "Belum ada keyword utama"}
+                    {a.targetUrl && <> · <code>{a.targetUrl}</code></>}
+                    {versionCount > 0 && ` · ${versionCount} versi`}
+                    {hasAi && !a.approvedAt && " · Saran AI (belum disetujui)"}
+                    {a.approvedAt && " · Disetujui"}
+                  </span>
+                </div>
+                <span className="list-meta">{dueLabel(a)}</span>
+                <select className={`status-select ${statusClass(a.status)}`} value={a.status} onChange={(e) => updateArticleStatus(a.id, e.target.value as Article["status"])} aria-label={`Status ${a.title}`}>{STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}</select>
+                <div className="row-actions">
+                  <button className="button button-secondary button-compact" onClick={() => openArticleInStudio(a)}><BookOpen size={14} aria-hidden="true"/> Studio</button>
+                  <button className="icon-button" onClick={() => setDialog({ type: "article", article: a })} title="Ubah metadata artikel" aria-label={`Ubah ${a.title}`}><Pencil size={16}/></button>
+                  <button className="icon-button row-delete" onClick={() => deleteArticle(a)} title="Hapus artikel" aria-label={`Hapus ${a.title}`}><Trash2 size={16}/></button>
+                </div>
+              </div>;
+            })}{!articles.length && <EmptyState title="Belum ada artikel" text="Catat ide artikel beserta tanggal targetnya, lalu buka Studio untuk menyusun brief dan draf Markdown."/>}</section>
+          </>)}
 
           {active === "calendar" && <>
             <PageHeading title="Kalender" subtitle="Semua artikel menurut tanggal target." action={newArticle}/>
@@ -297,18 +405,24 @@ export default function Workspace({ initial, canSignOut, demo }: { initial: Save
           </>}
 
           {active === "audit" && <>
-            <PageHeading title="Audit" subtitle="Pemeriksaan teknis dan kualitas halaman."/>
-            <div className="notice"><AlertTriangle size={18}/><div><strong>Audit otomatis belum tersedia</strong><span>Dashboard ini belum memeriksa website Anda. Bagian di bawah hanya menunjukkan kesiapan dan rencananya.</span></div></div>
-            <div className="two-columns">
-              <section className="panel"><h2>Kesiapan</h2><ChecklistRow title="Website ditambahkan" detail={isDemo ? "Baru ada website contoh" : currentSite.domain} done={!isDemo}/><ChecklistRow title="Search Console terhubung" detail={currentSite.gscProperty ?? "Belum ada properti"} done={Boolean(currentSite.gscProperty)}/></section>
-              <section className="panel"><h2>Yang akan diperiksa</h2><IntegrationRow name="Teknis" detail="Perayapan, indeks, pengalihan, sitemap, robots.txt" state="Belum ada"/><IntegrationRow name="Halaman" detail="Judul, meta, heading, canonical" state="Belum ada"/><IntegrationRow name="Kecepatan" detail="Core Web Vitals" state="Belum ada"/><IntegrationRow name="Kualitas konten" detail="Maksud pencarian, bukti, keaslian" state="Manual"/></section>
-            </div>
+            <PageHeading title="Audit" subtitle="Crawler teknis read-only, bukti temuan, dan perbandingan antar run."/>
+            <SeoAuditPanel key={currentSite.id} site={currentSite} demo={demo} notify={notify}/>
+          </>}
+
+          {active === "integrations" && <>
+            <PageHeading title="Data & Link" subtitle="Google Analytics 4, Bing Webmaster Tools, dan pelacakan snapshot backlink."/>
+            <IntegrationsHub key={currentSite.id} site={currentSite} demo={demo} notify={notify}/>
+          </>}
+
+          {active === "weekly" && <>
+            <PageHeading title="AI & Mingguan" subtitle="Ringkasan mingguan berbasis bukti, review usulan tugas, dan uji sampel AI Visibility."/>
+            <VisibilityWeeklyCenter key={currentSite.id} site={currentSite} demo={demo} notify={notify}/>
           </>}
 
           {active === "settings" && <>
             <PageHeading title="Pengaturan" subtitle="Sumber data dan cadangan."/>
             <div className="two-columns">
-              <section className="panel"><PanelHeading title="Sumber data" note={`Untuk ${currentSite.domain}`}/>{demo ? <IntegrationRow name="Google Search Console" detail="Tersambung di versi yang Anda pasang sendiri" state="Tidak di demo"/> : <SearchConsoleSettings site={currentSite} notify={notify} onChoose={chooseProperty} onSynced={() => go("overview")}/>}<IntegrationRow name="Google Analytics 4" detail="Sesi, interaksi, halaman masuk" state="Direncanakan"/><IntegrationRow name="Bing Webmaster Tools" detail="Performa pencarian dan backlink" state="Direncanakan"/><IntegrationRow name="Penyedia AI" detail="Bantuan brief dan penulisan" state="Direncanakan"/></section>
+              <section className="panel"><PanelHeading title="Sumber data" note={`Untuk ${currentSite.domain}`}/>{demo ? <IntegrationRow name="Google Search Console" detail="Tersambung di versi yang Anda pasang sendiri" state="Tidak di demo"/> : <SearchConsoleSettings site={currentSite} notify={notify} onChoose={chooseProperty} onSynced={() => go("overview")}/>}<Ga4SettingsRow key={`ga4-${currentSite.id}`} site={currentSite} demo={demo} onChooseGa4={chooseGa4Property} notify={notify}/><BingSettingsRow key={`bing-${currentSite.id}`} site={currentSite} demo={demo} onChooseBing={chooseBingSite} notify={notify}/><AiProviderSettings demo={demo}/></section>
               <section className="panel"><PanelHeading title="Data & cadangan" note="Website, keyword, dan artikel. Tidak termasuk data Search Console."/>
                 <div className="setting-row"><div><strong>Unduh cadangan</strong><span>Semua data dalam satu file JSON.</span></div><button className="button button-secondary" onClick={exportData}><Download size={15}/> Unduh</button></div>
                 <div className="setting-row"><div><strong>Pulihkan cadangan</strong><span>Mengganti semua data dengan isi file.</span></div><button className="button button-secondary" onClick={() => backupInput.current?.click()}><Upload size={15}/> Pulihkan</button><input ref={backupInput} type="file" accept=".json,application/json" hidden onChange={restoreBackup}/></div>
@@ -321,15 +435,15 @@ export default function Workspace({ initial, canSignOut, demo }: { initial: Save
       </main>
 
       {dialog?.type === "site" && <Modal title={dialog.site ? "Ubah website" : "Tambah website"} subtitle="Domain yang ingin dipantau." onClose={() => setDialog(null)}><form className="modal-form" onSubmit={(e) => submitSite(e, dialog.site)}><label className="field"><span>Nama website</span><input name="name" defaultValue={dialog.site?.name} placeholder="Blog saya" maxLength={120} required/></label><label className="field"><span>Domain</span><input name="domain" defaultValue={dialog.site?.domain} placeholder="contoh.com" required/></label><DialogActions label={dialog.site ? "Simpan" : "Tambah website"} onCancel={() => setDialog(null)}/></form></Modal>}
-      {dialog?.type === "article" && <Modal title={dialog.article ? "Ubah artikel" : "Artikel baru"} subtitle={currentSite.domain} onClose={() => setDialog(null)}><form className="modal-form" onSubmit={(e) => submitArticle(e, dialog.article)}><label className="field"><span>Judul</span><input name="title" defaultValue={dialog.article?.title} placeholder="Judul sementara" required/></label><label className="field"><span>Keyword utama (opsional)</span><input name="keyword" defaultValue={dialog.article?.keyword}/></label><label className="field"><span>Tanggal target</span><input type="date" name="dueDate" defaultValue={dialog.article?.dueDate ?? addDays(7)} max="9999-12-31" required/></label><DialogActions label={dialog.article ? "Simpan" : "Simpan ide"} onCancel={() => setDialog(null)}/></form></Modal>}
+      {dialog?.type === "article" && <Modal title={dialog.article ? "Ubah artikel" : "Artikel baru"} subtitle={currentSite.domain} onClose={() => setDialog(null)}><form className="modal-form" onSubmit={(e) => submitArticle(e, dialog.article)}><label className="field"><span>Judul</span><input name="title" defaultValue={dialog.article?.title} placeholder="Judul sementara" required/></label><label className="field"><span>Keyword utama (opsional)</span><input name="keyword" defaultValue={dialog.article?.keyword}/></label><label className="field"><span>URL target (opsional)</span><input name="targetUrl" defaultValue={dialog.article?.targetUrl} placeholder="/judul-artikel"/></label><label className="field"><span>Tanggal target</span><input type="date" name="dueDate" defaultValue={dialog.article?.dueDate ?? addDays(7)} max="9999-12-31" required/></label><DialogActions label={dialog.article ? "Simpan" : "Simpan ide"} onCancel={() => setDialog(null)}/></form></Modal>}
       {dialog?.type === "keyword" && <Modal title="Ubah keyword" subtitle={currentSite.domain} onClose={() => setDialog(null)}><form className="modal-form" onSubmit={(e) => submitKeyword(e, dialog.keyword)}><KeywordFields keyword={dialog.keyword}/><DialogActions label="Simpan" onCancel={() => setDialog(null)}/></form></Modal>}
-      <div role="status">{notice && <div className="toast"><Info size={17}/>{notice}</div>}</div>
+      <div role="status" aria-live="polite">{notice && <div className="toast"><Info size={17} aria-hidden="true"/>{notice}</div>}</div>
     </div>
   );
 }
 
 function KeywordFields({ keyword }: { keyword?: Keyword }) {
-  return <><label className="field"><span>Keyword</span><input name="term" defaultValue={keyword?.term} placeholder="mis. wisata pantai gunungkidul" required/></label><label className="field"><span>Maksud pencarian</span><select name="intent" defaultValue={keyword?.intent ?? "Informational"}>{INTENTS.map((i) => <option key={i} value={i}>{INTENT_LABELS[i]}</option>)}</select></label><label className="field"><span>Topik</span><input name="cluster" defaultValue={keyword?.cluster} placeholder="mis. Wisata pantai"/></label><label className="field"><span>Prioritas</span><select name="priority" defaultValue={keyword?.priority ?? "Medium"}>{PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_LABELS[p]}</option>)}</select></label></>;
+  return <><label className="field"><span>Keyword</span><input name="term" defaultValue={keyword?.term} placeholder="mis. wisata pantai gunungkidul" required/></label><label className="field"><span>Maksud pencarian</span><select name="intent" defaultValue={keyword?.intent ?? "Informational"}>{INTENTS.map((i) => <option key={i} value={i}>{INTENT_LABELS[i]}</option>)}</select></label><label className="field"><span>Topik</span><input name="cluster" defaultValue={keyword?.cluster} placeholder="mis. Wisata pantai"/></label><label className="field"><span>URL target (opsional)</span><input name="targetUrl" defaultValue={keyword?.targetUrl} placeholder="/wisata-pantai"/></label><label className="field"><span>Prioritas</span><select name="priority" defaultValue={keyword?.priority ?? "Medium"}>{PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_LABELS[p]}</option>)}</select></label></>;
 }
 function DialogActions({ label, onCancel }: { label: string; onCancel: () => void }) {
   return <div className="modal-actions"><button type="button" className="button button-secondary" onClick={onCancel}>Batal</button><button type="submit" className="button button-primary">{label}</button></div>;

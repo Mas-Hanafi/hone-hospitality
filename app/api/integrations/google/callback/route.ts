@@ -15,7 +15,7 @@ async function complete(request: NextRequest) {
       return "signed_in";
     }
     assertSignedIn(request);
-    await finishAuthorization(code, verifier);
+    await finishAuthorization(code, verifier, purpose === "connect_ga4" ? "connect_ga4" : "connect");
     return "connected";
   } catch (error) {
     if (error instanceof GoogleError) return error.code;

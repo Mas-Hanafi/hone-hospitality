@@ -11,7 +11,7 @@ Formerly "Personal AI SEO Studio"; the documents in `docs/` still use that name.
 
 A free-first, personal SEO workspace. It runs on your own computer or privately on Vercel: manage websites, keywords, article ideas, and editorial statuses, and see real Google Search Console data for sites you own. No paid services.
 
-> **Important:** The `example.com` site shows illustrative demo metrics. Your own sites only ever show data synced from Google Search Console ([setup](docs/GOOGLE_SETUP.md)). Nothing is connected yet to GA4, Bing Webmaster Tools, a crawler, or an AI provider. Do not use the demo numbers as website performance data.
+> **Important:** The `example.com` site shows illustrative demo metrics. Your own sites only ever show real data synced from Google Search Console ([setup](docs/GOOGLE_SETUP.md)), GA4 Data API, Bing Webmaster Tools (`BING_WEBMASTER_API_KEY`), read-only technical audits, or timestamped backlink CSV imports (explicitly labelled `Observed` vs `Estimated` vs `Manual`). Content briefs and drafts work locally via templates and Markdown, or optionally with `GEMINI_API_KEY` / `OPENAI_API_KEY` (always labelled as AI suggestions and requiring human approval). Do not use the demo numbers as website performance data.
 
 **Demo:** https://hone-seo-demo.vercel.app — sample data only, nothing is saved.
 
@@ -85,21 +85,17 @@ The project is designed around free tiers, not a promise that every service will
 
 ## Current scope boundaries
 
-Not implemented yet:
+Not implemented yet (by design / non-goals):
 
-- GA4 Data API integration.
-- AI content brief generation or AI drafting.
-- Keyword search volume / difficulty providers.
-- Automated site crawler.
-- Backlink provider synchronisation.
-- AI answer visibility measurements.
-- Automatic publishing.
+- Paid keyword search volume / difficulty providers.
+- Automatic backlink exchange or bulk link creation.
+- Automatic CMS publishing.
 
-No automatic backlink exchange and no automatic publishing are planned. Human editorial approval must remain mandatory.
+Human editorial approval remains mandatory across content, AI suggestions, and weekly task proposals.
 
 ## Recommended next action
 
-Connect Search Console with `docs/GOOGLE_SETUP.md` and compare the totals with Google's own report. After that, Phase 2 in `docs/IMPLEMENTATION_PLAN.md`.
+All planned phases (Phase 0 through Phase 5) in `docs/IMPLEMENTATION_PLAN.md` are implemented. Start locally with `npm run dev` or deploy privately via `docs/DEPLOY_VERCEL.md`.
 
 ## License
 

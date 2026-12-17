@@ -3,6 +3,9 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createClient, type Client, type InStatement, type Row } from "@libsql/client";
 import { fillDays, periodRange, sumMetrics, type BreakdownRow, type DailyRow, type Metrics, type Period, type Report } from "../search-console.ts";
+import type { AuditRun } from "../audit.ts";
+import type { BacklinkSnapshot, BingReport, Ga4Report } from "../integrations.ts";
+import type { AiPrompt, AiVisibilitySnapshot, SeoTask } from "../visibility.ts";
 
 export type Dimension = "query" | "page";
 export type Breakdown = { dimension: Dimension; days: Period; span: "current" | "previous"; rows: (Metrics & { key: string })[] };
@@ -13,6 +16,13 @@ export const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS gsc_daily (property TEXT NOT NULL, date TEXT NOT NULL, clicks REAL NOT NULL, impressions REAL NOT NULL, position REAL, PRIMARY KEY (property, date))",
   "CREATE TABLE IF NOT EXISTS gsc_breakdown (property TEXT NOT NULL, dimension TEXT NOT NULL, days INTEGER NOT NULL, span TEXT NOT NULL, key TEXT NOT NULL, clicks REAL NOT NULL, impressions REAL NOT NULL, position REAL, PRIMARY KEY (property, dimension, days, span, key))",
   "CREATE TABLE IF NOT EXISTS workspace (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL, version INTEGER NOT NULL, updated_at TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS seo_audits (id TEXT PRIMARY KEY, site_id TEXT NOT NULL, domain TEXT NOT NULL, started_at TEXT NOT NULL, finished_at TEXT NOT NULL, pages_crawled INTEGER NOT NULL, issues_count INTEGER NOT NULL, payload TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS ga4_reports (property_id TEXT PRIMARY KEY, synced_at TEXT NOT NULL, payload TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS bing_reports (site_url TEXT PRIMARY KEY, synced_at TEXT NOT NULL, payload TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS backlink_snapshots (id TEXT PRIMARY KEY, site_id TEXT NOT NULL, captured_at TEXT NOT NULL, provider TEXT NOT NULL, data_class TEXT NOT NULL, payload TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS ai_prompts (id TEXT PRIMARY KEY, site_id TEXT NOT NULL, created_at TEXT NOT NULL, payload TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS ai_visibility_tests (id TEXT PRIMARY KEY, site_id TEXT NOT NULL, tested_at TEXT NOT NULL, payload TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS seo_tasks (id TEXT PRIMARY KEY, site_id TEXT NOT NULL, status TEXT NOT NULL, updated_at TEXT NOT NULL, payload TEXT NOT NULL)",
 ];
 
 /** A file on this computer, or Turso when TURSO_DATABASE_URL is set. Both speak the same SQL. */
@@ -102,4 +112,93 @@ export async function readReport(property: string, days: Period): Promise<Report
     queries,
     pages,
   };
+}
+
+/** Saves an audit run and retains the 20 most recent runs per site. */
+export async function saveAuditRun(run: AuditRun) {
+  const statements: InStatement[] = [
+    {
+      sql: "INSERT OR REPLACE INTO seo_audits (id, site_id, domain, started_at, finished_at, pages_crawled, issues_count, payload) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      args: [run.id, run.siteId, run.domain, run.startedAt, run.finishedAt, run.pagesCrawled, run.issues.length, JSON.stringify(run)],
+    },
+    {
+      sql: "DELETE FROM seo_audits WHERE site_id = ? AND id NOT IN (SELECT id FROM seo_audits WHERE site_id = ? ORDER BY finished_at DESC LIMIT 20)",
+      args: [run.siteId, run.siteId],
+    },
+  ];
+  await (await db()).batch(statements, "write");
+}
+
+/** Returns recent audit runs for a site, newest first. */
+export async function listAuditRuns(siteId: string, limit = 10): Promise<AuditRun[]> {
+  const rows = await query("SELECT payload FROM seo_audits WHERE site_id = ? ORDER BY finished_at DESC LIMIT ?", [siteId, limit]);
+  return rows.map((row) => JSON.parse(row.payload as string) as AuditRun);
+}
+
+export async function saveGa4Report(report: Ga4Report) {
+  await query("INSERT OR REPLACE INTO ga4_reports (property_id, synced_at, payload) VALUES (?, ?, ?)", [report.propertyId, report.syncedAt, JSON.stringify(report)]);
+}
+export async function readGa4Report(propertyId: string): Promise<Ga4Report | null> {
+  const [row] = await query("SELECT payload FROM ga4_reports WHERE property_id = ?", [propertyId]);
+  return row ? (JSON.parse(row.payload as string) as Ga4Report) : null;
+}
+
+export async function saveBingReport(report: BingReport) {
+  await query("INSERT OR REPLACE INTO bing_reports (site_url, synced_at, payload) VALUES (?, ?, ?)", [report.siteUrl, report.syncedAt, JSON.stringify(report)]);
+}
+export async function readBingReport(siteUrl: string): Promise<BingReport | null> {
+  const [row] = await query("SELECT payload FROM bing_reports WHERE site_url = ?", [siteUrl]);
+  return row ? (JSON.parse(row.payload as string) as BingReport) : null;
+}
+
+export async function saveBacklinkSnapshot(snapshot: BacklinkSnapshot) {
+  const statements: InStatement[] = [
+    {
+      sql: "INSERT OR REPLACE INTO backlink_snapshots (id, site_id, captured_at, provider, data_class, payload) VALUES (?, ?, ?, ?, ?, ?)",
+      args: [snapshot.id, snapshot.siteId, snapshot.capturedAt, snapshot.provider, snapshot.dataClass, JSON.stringify(snapshot)],
+    },
+    {
+      sql: "DELETE FROM backlink_snapshots WHERE site_id = ? AND id NOT IN (SELECT id FROM backlink_snapshots WHERE site_id = ? ORDER BY captured_at DESC LIMIT 20)",
+      args: [snapshot.siteId, snapshot.siteId],
+    },
+  ];
+  await (await db()).batch(statements, "write");
+}
+
+export async function listBacklinkSnapshots(siteId: string, limit = 10): Promise<BacklinkSnapshot[]> {
+  const rows = await query("SELECT payload FROM backlink_snapshots WHERE site_id = ? ORDER BY captured_at DESC LIMIT ?", [siteId, limit]);
+  return rows.map((row) => JSON.parse(row.payload as string) as BacklinkSnapshot);
+}
+
+export async function listAiPrompts(siteId: string): Promise<AiPrompt[]> {
+  const rows = await query("SELECT payload FROM ai_prompts WHERE site_id = ? ORDER BY created_at DESC", [siteId]);
+  return rows.map((row) => JSON.parse(row.payload as string) as AiPrompt);
+}
+export async function saveAiPrompt(prompt: AiPrompt) {
+  await query("INSERT OR REPLACE INTO ai_prompts (id, site_id, created_at, payload) VALUES (?, ?, ?, ?)", [prompt.id, prompt.siteId, prompt.createdAt, JSON.stringify(prompt)]);
+}
+export async function deleteAiPrompt(siteId: string, id: string) {
+  await query("DELETE FROM ai_prompts WHERE site_id = ? AND id = ?", [siteId, id]);
+}
+
+export async function listAiVisibilitySnapshots(siteId: string, limit = 100): Promise<AiVisibilitySnapshot[]> {
+  const rows = await query("SELECT payload FROM ai_visibility_tests WHERE site_id = ? ORDER BY tested_at DESC LIMIT ?", [siteId, limit]);
+  return rows.map((row) => JSON.parse(row.payload as string) as AiVisibilitySnapshot);
+}
+export async function saveAiVisibilitySnapshot(snapshot: AiVisibilitySnapshot) {
+  await query("INSERT OR REPLACE INTO ai_visibility_tests (id, site_id, tested_at, payload) VALUES (?, ?, ?, ?)", [snapshot.id, snapshot.siteId, snapshot.testedAt, JSON.stringify(snapshot)]);
+}
+export async function deleteAiVisibilitySnapshot(siteId: string, id: string) {
+  await query("DELETE FROM ai_visibility_tests WHERE site_id = ? AND id = ?", [siteId, id]);
+}
+
+export async function listSeoTasks(siteId: string): Promise<SeoTask[]> {
+  const rows = await query("SELECT payload FROM seo_tasks WHERE site_id = ? ORDER BY updated_at DESC", [siteId]);
+  return rows.map((row) => JSON.parse(row.payload as string) as SeoTask);
+}
+export async function saveSeoTask(task: SeoTask) {
+  await query("INSERT OR REPLACE INTO seo_tasks (id, site_id, status, updated_at, payload) VALUES (?, ?, ?, ?, ?)", [task.id, task.siteId, task.status, task.updatedAt, JSON.stringify(task)]);
+}
+export async function deleteSeoTask(siteId: string, id: string) {
+  await query("DELETE FROM seo_tasks WHERE site_id = ? AND id = ?", [siteId, id]);
 }
