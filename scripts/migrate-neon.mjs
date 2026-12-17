@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { neon } from "@neondatabase/serverless";
 
@@ -74,14 +74,18 @@ if (!url) {
   process.exit(1);
 }
 
-const migrationPath = path.join(process.cwd(), "db", "migrations", "0001_hone_saas_neon.sql");
-const sqlText = readFileSync(migrationPath, "utf8");
-const statements = splitSqlStatements(sqlText);
+const migrationsDir = path.join(process.cwd(), "db", "migrations");
+const files = readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
 const sql = neon(url);
 
-console.log(`Applying Neon migration (${statements.length} statements): ${migrationPath}`);
-for (const stmt of statements) {
-  await sql.query(stmt);
+for (const file of files) {
+  const migrationPath = path.join(migrationsDir, file);
+  const sqlText = readFileSync(migrationPath, "utf8");
+  const statements = splitSqlStatements(sqlText);
+  console.log(`Applying Neon migration (${statements.length} statements): ${file}`);
+  for (const stmt of statements) {
+    await sql.query(stmt);
+  }
 }
 
 const tables = await sql`
