@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     const ctx = await resolveTenantContext(request);
     const kbItems = ctx.neonConnected && ctx.activeOrg ? await listKbItems(ctx.activeOrg.id) : [];
     const propertyName = body?.propertyName?.trim() || ctx.activeOrg?.name || "H One Hospitality";
-    const baseUrl = (process.env.APP_BASE_URL || "https://hone-seo-dashboard.vercel.app").replace(/\/$/, "");
+    const baseUrl = (process.env.APP_BASE_URL || "https://hone-hospitality.vercel.app").replace(/\/$/, "");
     const directBookingUrl = ctx.activeOrg ? `${baseUrl}/book/${ctx.activeOrg.slug}` : body?.directBookingUrl;
 
     const result = composeConciergeReply({

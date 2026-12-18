@@ -34,7 +34,7 @@ describe("H One Guest CRM & Campaigns engine", () => {
     const rendered = renderCampaignMessage(HOSPITALITY_CAMPAIGN_TEMPLATES.low_season_promo.defaultBody, {
       guestName: "Budi",
       propertyName: "Drini Park Resort",
-      bookingUrl: "https://hone-seo-dashboard.vercel.app/book/drini-park",
+      bookingUrl: "https://hone-hospitality.vercel.app/book/drini-park",
     });
     assert.ok(rendered.includes("Halo Budi"));
     assert.ok(rendered.includes("Drini Park Resort"));

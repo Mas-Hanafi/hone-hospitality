@@ -41,15 +41,15 @@ describe("H One Direct Booking engine", () => {
       payableAmountIdr: 990000,
       guestName: "Siti Rahma",
       guestEmail: "siti@example.com",
-      callbackUrl: "https://hone-seo-dashboard.vercel.app/book/drini-park#done",
+      callbackUrl: "https://hone-hospitality.vercel.app/book/drini-park#done",
     });
 
     assert.equal(payload.order.amount, 990000);
-    assert.equal(payload.order.callback_url, "https://hone-seo-dashboard.vercel.app/book/drini-park");
+    assert.equal(payload.order.callback_url, "https://hone-hospitality.vercel.app/book/drini-park");
     assert.ok(!payload.order.line_items[0].name.includes("—"));
     assert.equal(
-      buildPublicBookingUrl("https://hone-seo-dashboard.vercel.app/", "drini-park"),
-      "https://hone-seo-dashboard.vercel.app/book/drini-park"
+      buildPublicBookingUrl("https://hone-hospitality.vercel.app/", "drini-park"),
+      "https://hone-hospitality.vercel.app/book/drini-park"
     );
   });
 });

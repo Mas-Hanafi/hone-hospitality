@@ -74,7 +74,7 @@ export function CampaignsPanel({
   }
 
   const bookingUrl = buildPublicBookingUrl(
-    typeof window !== "undefined" ? window.location.origin : "https://hone-seo-dashboard.vercel.app",
+    typeof window !== "undefined" ? window.location.origin : "https://hone-hospitality.vercel.app",
     orgSlug
   );
 

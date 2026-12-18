@@ -75,8 +75,8 @@ describe("H One Concierge AI engine", () => {
     const wa = buildWhatsAppHandoffUrl("0812-3456-7890", "Halo Drini Park");
     assert.ok(wa.startsWith("https://wa.me/6281234567890?text="));
 
-    const embed = buildWidgetEmbedCode("https://hone-seo-dashboard.vercel.app/", "drini-park");
-    assert.ok(embed.includes("https://hone-seo-dashboard.vercel.app/concierge/drini-park"));
+    const embed = buildWidgetEmbedCode("https://hone-hospitality.vercel.app/", "drini-park");
+    assert.ok(embed.includes("https://hone-hospitality.vercel.app/concierge/drini-park"));
   });
 
   it("parses Meta WhatsApp Business Cloud API text webhook payloads", () => {

@@ -65,7 +65,7 @@ export async function POST(request: Request) {
   }
 
   const kbItems = await listKbItems(org.id);
-  const baseUrl = (process.env.APP_BASE_URL || "https://hone-seo-dashboard.vercel.app").replace(/\/$/, "");
+  const baseUrl = (process.env.APP_BASE_URL || "https://hone-hospitality.vercel.app").replace(/\/$/, "");
   const bookingUrl = org.directBookingUrl || `${baseUrl}/book/${org.slug}`;
   const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
   const defaultPhoneId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();

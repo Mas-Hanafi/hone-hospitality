@@ -299,7 +299,7 @@ export default function Workspace({ initial, canSignOut, demo }: { initial: Save
   }
   function exportData() {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `hone-seo-dashboard-backup-${localDate(new Date())}.json`; a.click(); URL.revokeObjectURL(url);
+    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `hone-hospitality-backup-${localDate(new Date())}.json`; a.click(); URL.revokeObjectURL(url);
     notify(t("JSON backup downloaded.", "Backup JSON berhasil diunduh."));
   }
   function resetDemo() {
@@ -344,7 +344,7 @@ export default function Workspace({ initial, canSignOut, demo }: { initial: Save
       <main id="main-content" className="main-area" tabIndex={-1}>
         <div className="mobile-bar"><button className="icon-button" onClick={() => setMobileNav(true)} aria-label={t("Open menu", "Buka menu")} aria-expanded={mobileNav}><Menu size={20}/></button><BrandLockup/></div>
         <div className="page-content">
-          {demo && <div className="notice"><Info size={18} aria-hidden="true"/><div><strong>{t("Demo mode", "Mode demo")}</strong><span>{t("All data shown here is sample data. Changes are reset when you reload the page.", "Semua data di sini contoh. Perubahan hilang saat halaman dimuat ulang.")}</span></div><a className="button button-secondary" href="https://github.com/Mas-Hanafi/hone-seo-dashboard">{t("Source code", "Kode sumber")}</a></div>}
+          {demo && <div className="notice"><Info size={18} aria-hidden="true"/><div><strong>{t("Demo mode", "Mode demo")}</strong><span>{t("All data shown here is sample data. Changes are reset when you reload the page.", "Semua data di sini contoh. Perubahan hilang saat halaman dimuat ulang.")}</span></div><a className="button button-secondary" href="https://github.com/Mas-Hanafi/hone-hospitality">{t("Source code", "Kode sumber")}</a></div>}
           {saveError && <div className="notice" role="alert"><AlertTriangle size={18} aria-hidden="true"/><div><strong>{t("Last change not saved", "Perubahan terakhir belum tersimpan")}</strong><span>{saveError} {t("Do not close this page yet.", "Jangan tutup halaman ini dulu.")}</span></div><button className="button button-secondary" onClick={() => save(data, t("Changes saved.", "Perubahan tersimpan."))}>{t("Retry save", "Simpan lagi")}</button></div>}
           {active === "overview" && <>
             <PageHeading title={currentSite.domain} subtitle={t("Google search performance and upcoming content work.", "Performa di Google dan pekerjaan konten berikutnya.")} action={newArticle}/>
