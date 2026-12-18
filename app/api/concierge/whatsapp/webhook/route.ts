@@ -35,13 +35,15 @@ export async function GET(request: Request) {
  * Receives incoming WhatsApp messages, replies from Neon KB, and records guest leads.
  */
 export async function POST(request: Request) {
-  const rawBody = await request.text();
   const appSecret = process.env.WHATSAPP_APP_SECRET?.trim();
-  if (appSecret) {
-    const sig = request.headers.get("x-hub-signature-256") ?? "";
-    if (!verifyMetaSignature(rawBody, sig, appSecret)) {
-      return Response.json({ error: "Invalid Meta webhook signature." }, { status: 401 });
-    }
+  if (!appSecret) {
+    return Response.json({ error: "WhatsApp webhook secret is not configured." }, { status: 503 });
+  }
+
+  const rawBody = await request.text();
+  const sig = request.headers.get("x-hub-signature-256") ?? "";
+  if (!verifyMetaSignature(rawBody, sig, appSecret)) {
+    return Response.json({ error: "Invalid Meta webhook signature." }, { status: 401 });
   }
 
   let payload: unknown;

@@ -52,7 +52,13 @@ export async function POST(request: Request) {
       }
       const properties = await listPropertiesForOrg(target.id);
       const res = NextResponse.json({ ...ctx, activeOrg: target, properties }, { headers: { "cache-control": "no-store" } });
-      res.cookies.set(ORG_COOKIE, target.id, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 30 * 24 * 60 * 60 });
+      res.cookies.set(ORG_COOKIE, target.id, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: 30 * 24 * 60 * 60,
+      });
       return res;
     }
 
@@ -69,7 +75,13 @@ export async function POST(request: Request) {
         },
         { headers: { "cache-control": "no-store" } }
       );
-      res.cookies.set(ORG_COOKIE, created.id, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 30 * 24 * 60 * 60 });
+      res.cookies.set(ORG_COOKIE, created.id, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: 30 * 24 * 60 * 60,
+      });
       return res;
     }
 

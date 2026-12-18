@@ -13,12 +13,12 @@ import {
 import { GoogleError } from "@/lib/server/google";
 import { respond } from "@/lib/server/http";
 import { recordPendingDokuTransaction } from "@/lib/server/neon";
+import { resolveTenantContext } from "@/lib/server/tenant";
 
 type CheckoutBody = {
   tier?: PlanTier;
   customerName?: string;
   customerEmail?: string;
-  organizationId?: string;
 };
 
 export async function POST(request: Request) {
@@ -84,9 +84,10 @@ export async function POST(request: Request) {
       throw new GoogleError("doku_error", dokuData?.error?.message || "Gagal membuat link pembayaran DOKU Checkout.");
     }
 
-    if (body?.organizationId) {
+    const tenant = await resolveTenantContext(request).catch(() => null);
+    if (tenant?.activeOrg?.id) {
       await recordPendingDokuTransaction({
-        organizationId: body.organizationId,
+        organizationId: tenant.activeOrg.id,
         invoiceNumber,
         product: "seo",
         targetTier: tier,

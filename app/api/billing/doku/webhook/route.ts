@@ -23,7 +23,11 @@ export async function POST(request: Request) {
   }
 
   const rawBody = await request.text();
-  const clientId = request.headers.get("client-id") ?? "";
+  const clientId = (request.headers.get("client-id") ?? "").trim();
+  const expectedClientId = process.env.DOKU_CLIENT_ID!.trim();
+  if (!clientId || clientId !== expectedClientId) {
+    return Response.json({ error: "Invalid DOKU Client-Id." }, { status: 401 });
+  }
   const requestId = request.headers.get("request-id") ?? "";
   const requestTimestamp = request.headers.get("request-timestamp") ?? "";
   const signatureHeader = request.headers.get("signature") ?? "";
