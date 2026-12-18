@@ -63,6 +63,8 @@ export async function POST(request: Request) {
   }
 
   const kbItems = await listKbItems(org.id);
+  const baseUrl = (process.env.APP_BASE_URL || "https://hone-seo-dashboard.vercel.app").replace(/\/$/, "");
+  const bookingUrl = org.directBookingUrl || `${baseUrl}/book/${org.slug}`;
   const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
   const defaultPhoneId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
 
@@ -71,7 +73,7 @@ export async function POST(request: Request) {
     const result = composeConciergeReply({
       message: msg.text,
       propertyName: org.name,
-      directBookingUrl: org.directBookingUrl ?? undefined,
+      directBookingUrl: bookingUrl,
       whatsappNumber: org.whatsappNumber ?? undefined,
       kbItems,
     });

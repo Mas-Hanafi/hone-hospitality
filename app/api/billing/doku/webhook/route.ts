@@ -1,4 +1,5 @@
 import { HONE_SEO_PLANS, isDokuConfigured, verifyDokuWebhookSignature, type PlanTier } from "@/lib/doku";
+import { confirmBookingByInvoice } from "@/lib/server/booking-db";
 import { markDokuTransactionPaid } from "@/lib/server/neon";
 
 const WEBHOOK_PATH = "/api/billing/doku/webhook";
@@ -56,9 +57,13 @@ export async function POST(request: Request) {
   }
 
   if (status === "SUCCESS") {
+    if (invoiceNumber.toUpperCase().startsWith("HONE-BK-")) {
+      const updated = await confirmBookingByInvoice(invoiceNumber);
+      return Response.json({ ok: true, invoiceNumber, kind: "direct_booking", status, updated });
+    }
     const tier = inferTierFromInvoice(invoiceNumber);
     const result = await markDokuTransactionPaid(invoiceNumber, HONE_SEO_PLANS[tier].limits, payload);
-    return Response.json({ ok: true, invoiceNumber, status, updated: result.updated });
+    return Response.json({ ok: true, invoiceNumber, kind: "subscription", status, updated: result.updated });
   }
 
   return Response.json({ ok: true, invoiceNumber, status: status ?? "UNKNOWN", updated: false });

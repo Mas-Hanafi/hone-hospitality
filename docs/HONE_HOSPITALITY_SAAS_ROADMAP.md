@@ -1,6 +1,6 @@
 # H One Hospitality — SaaS Product Roadmap & Schedule
 
-> **Status:** Active (Fase 1 & Fase 2 live di Vercel; siap masuk Fase 3)  
+> **Status:** Active (Fase 1, 2 & 3 live di Vercel; siap masuk Fase 4 Guest CRM)  
 > **Updated:** 2026-12-18  
 > **Konvensi coret:** Item selesai ditandai `- [x] ~~Nama item~~ (YYYY-MM-DD)`  
 > **Brand:** Wajib pakai kit H'ONE (`hone-brand`), salin aset ke repo (jangan link eksternal).  
@@ -16,7 +16,7 @@ Produk dibangun sebagai **ekosistem SaaS H One Hospitality** (multi-tenant, diju
 |---|---|---|---|---|---|
 | **Fase 1 (Aktif)** | #3 | **H One SEO (Hospitality Edition)** | #8 SEO Toolkit SaaS | Codebase `H One SEO Dashboard` sudah ada → paling cepat jadi SaaS pertama (*wedge product*) + sekaligus bangun fondasi multi-tenant & billing H One | `[~]` In Progress (Tahap 0 & Modul 1.2 selesai) |
 | **Fase 2 (Selesai)** | #1 | **H One Concierge AI** | #20 AI Chatbot Builder | Tangkap trafik dari SEO/WA/web → ubah pertanyaan tamu 24/7 jadi lead booking; nilai jual SaaS paling mudah dipahami owner hotel | `[x]` Selesai & Deploy Vercel (KB, Simulator, Lead Inbox, Public Widget, WA Webhook) |
-| **Fase 3** | #2 | **H One Direct Booking** | #12 Appointment Booking SaaS | Tutup funnel jadi transaksi langsung (kamar/vila/spa/MICE/wedding) → potong komisi OTA 15–25% | `[ ]` Backlog |
+| **Fase 3 (Selesai)** | #2 | **H One Direct Booking** | #12 Appointment Booking SaaS | Tutup funnel jadi transaksi langsung (kamar/vila/spa/MICE/wedding) → potong komisi OTA 15–25% | `[x]` Selesai & Deploy Vercel (Katalog, Cek Ketersediaan, Checkout DOKU Full/DP 30%, `/book/[orgSlug]`, Integrasi Concierge AI) |
 | **Fase 4** | #4 | **H One Guest CRM** | #7 CRM for Small Business | Simpan profil tamu, riwayat stay, preferensi, segmen repeat guest dari data Chatbot + Booking | `[ ]` Backlog |
 | **Fase 5** | #5 | **H One Campaigns** | #5 Email/WA Marketing SaaS | Promo musiman, pre-arrival upsell, win-back; butuh data segmen dari Fase 4 | `[ ]` Backlog |
 
@@ -69,9 +69,9 @@ Target: 3–4 minggu.
 ---
 
 ### Fase 3 — H One Direct Booking
-- [ ] **3.1 Katalog Unit/Layanan & Kalender Ketersediaan** (kamar, vila, spa, paket acara).
-- [ ] **3.2 Checkout & Payment Link** (DP / lunas, konfirmasi otomatis WA/email).
-- [ ] **3.3 Integrasi dengan Concierge AI** (chatbot langsung kirim link booking).
+- [x] ~~**3.1 Katalog Unit/Layanan & Cek Ketersediaan** — Tabel Neon `booking_units` & `bookings` + RLS (`db/migrations/0003_hone_direct_booking.sql`), engine `lib/booking.ts` + `lib/booking.test.ts`, anti-overbooking overlap check, dan CRUD `/api/booking/units`~~ (2026-12-18)
+- [x] ~~**3.2 Checkout & Payment Link DOKU (Lunas / DP 30%)** — Halaman publik `/book/[orgSlug]` (`app/book/[orgSlug]/page.tsx`, `components/public-booking.tsx`), API `/api/booking/{reservations,public/[orgSlug]}`, auto-confirm webhook DOKU (`HONE-BK-*`), tab **Direct Booking** (`components/direct-booking.tsx`), & tombol konfirmasi WA~~ (2026-12-18)
+- [x] ~~**3.3 Integrasi dengan Concierge AI** — Concierge AI (web widget, simulator, & WhatsApp webhook) otomatis membagikan link `/book/[orgSlug]` properti ke calon tamu~~ (2026-12-18)
 
 ---
 
@@ -100,3 +100,4 @@ Target: 3–4 minggu.
 - **2026-12-17:** Rebrand ke **H One Hospitality** (`brand.tsx`, `layout.tsx`, `/landing`, `lib/doku.ts`), fix duplicate org race & `/ bln` nowrap, sync 5 env Neon+DOKU ke Vercel Production, dan deploy LIVE ke `https://hone-seo-dashboard.vercel.app`.
 - **2026-12-17:** Fase 2 (2.1–2.3) **H One Concierge AI** selesai — migrasi Neon `0002_hone_concierge_ai.sql` live (12 tabel), engine `lib/concierge.ts` + `lib/concierge.test.ts`, API `/api/concierge/{kb,chat,leads}`, dan tab **Concierge AI** (`components/concierge-ai.tsx`); 68/68 test, lint & build 33/33 routes lolos.
 - **2026-12-18:** Fase 2.4 selesai — Public Widget `/concierge/[orgSlug]` + `/api/concierge/public/[orgSlug]` + WhatsApp Business Cloud API webhook `/api/concierge/whatsapp/webhook` (69/69 test, lint & build 34/34 routes lolos) & deploy LIVE ke Vercel Production.
+- **2026-12-18:** Fase 3 (3.1–3.3) **H One Direct Booking** selesai — migrasi Neon `0003_hone_direct_booking.sql` live (14 tabel), engine `lib/booking.ts` + `lib/booking.test.ts`, API `/api/booking/{units,reservations,public/[orgSlug]}`, auto-confirm DOKU webhook `HONE-BK-*`, halaman tamu `/book/[orgSlug]`, tab **Direct Booking**, & integrasi link booking otomatis di Concierge AI (72/72 test, lint & build 36/36 routes lolos) & deploy LIVE ke Vercel.

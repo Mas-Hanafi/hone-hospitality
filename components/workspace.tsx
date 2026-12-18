@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
-  AlertTriangle, BookOpen, Bot, Building2, CalendarDays, ChevronDown, Download, ExternalLink, FileText, Gauge, Globe2, Info,
+  AlertTriangle, BookOpen, Bot, Building2, CalendarCheck, CalendarDays, ChevronDown, Download, ExternalLink, FileText, Gauge, Globe2, Info,
   LayoutDashboard, Link2, LogOut, Menu, Pencil, Plus, Search, Settings, Sparkles, Trash2, Upload, X
 } from "lucide-react";
 import { BrandLockup } from "@/components/brand";
 import { AiProviderSettings, ContentStudio } from "@/components/content-studio";
 import { BillingPanel } from "@/components/billing-panel";
 import { ConciergeAiPanel } from "@/components/concierge-ai";
+import { DirectBookingPanel } from "@/components/direct-booking";
 import { HospitalitySeoPanel } from "@/components/hospitality-seo";
 import { TenantSwitcher } from "@/components/tenant-switcher";
 import { BingSettingsRow, Ga4SettingsRow, IntegrationsHub } from "@/components/integrations";
@@ -26,13 +27,14 @@ import {
 import { ApiError, fetchWorkspace, messageOf, storeWorkspace, type SavedWorkspace } from "@/lib/api";
 import { CONNECT_MESSAGES } from "@/lib/search-console";
 
-type NavKey = "overview" | "hospitality" | "concierge" | "sites" | "keywords" | "content" | "calendar" | "audit" | "integrations" | "weekly" | "settings";
+type NavKey = "overview" | "hospitality" | "concierge" | "booking" | "sites" | "keywords" | "content" | "calendar" | "audit" | "integrations" | "weekly" | "settings";
 type Dialog = { type: "site"; site?: Site } | { type: "article"; article?: Article } | { type: "keyword"; keyword: Keyword };
 
 const navKeys: { key: NavKey; en: string; id: string; icon: typeof LayoutDashboard }[] = [
   { key: "overview", en: "Overview", id: "Ringkasan", icon: LayoutDashboard },
   { key: "hospitality", en: "Hospitality SEO", id: "Hospitality SEO", icon: Building2 },
   { key: "concierge", en: "Concierge AI", id: "Concierge AI", icon: Bot },
+  { key: "booking", en: "Direct Booking", id: "Direct Booking", icon: CalendarCheck },
   { key: "keywords", en: "Keywords", id: "Keyword", icon: Search },
   { key: "content", en: "Content", id: "Konten", icon: FileText },
   { key: "calendar", en: "Calendar", id: "Kalender", icon: CalendarDays },
@@ -367,6 +369,11 @@ export default function Workspace({ initial, canSignOut, demo }: { initial: Save
           {active === "concierge" && <>
             <PageHeading title={t("H One Concierge AI", "H One Concierge AI")} subtitle={t(`24/7 hospitality knowledge base, guest chat simulator, and lead handover for ${currentSite.name}.`, `Knowledge base properti, simulator chat tamu 24/7, dan inbox lead untuk ${currentSite.name}.`)}/>
             <ConciergeAiPanel key={currentSite.id} site={currentSite} demo={demo} notify={notify}/>
+          </>}
+
+          {active === "booking" && <>
+            <PageHeading title={t("H One Direct Booking", "H One Direct Booking")} subtitle={t(`Commission-free room, villa, spa & event booking engine with DOKU Checkout for ${currentSite.name}.`, `Katalog kamar, vila, spa & paket acara dengan checkout langsung DOKU tanpa komisi OTA untuk ${currentSite.name}.`)}/>
+            <DirectBookingPanel key={currentSite.id} site={currentSite} demo={demo} notify={notify}/>
           </>}
 
           {active === "sites" && <>

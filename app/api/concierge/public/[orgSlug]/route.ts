@@ -41,10 +41,12 @@ export async function POST(
   }
 
   const kbItems = await listKbItems(org.id);
+  const baseUrl = (process.env.APP_BASE_URL || "https://hone-seo-dashboard.vercel.app").replace(/\/$/, "");
+  const bookingUrl = org.directBookingUrl || `${baseUrl}/book/${org.slug}`;
   const result = composeConciergeReply({
     message,
     propertyName: org.name,
-    directBookingUrl: org.directBookingUrl ?? undefined,
+    directBookingUrl: bookingUrl,
     whatsappNumber: org.whatsappNumber ?? undefined,
     kbItems,
   });
