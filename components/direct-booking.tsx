@@ -16,6 +16,7 @@ import {
   type DirectBooking,
 } from "@/lib/booking";
 import { buildWhatsAppHandoffUrl } from "@/lib/concierge";
+import { DEMO_BOOKINGS, DEMO_BOOKING_UNITS, DEMO_ORG_SLUG } from "@/lib/demo-hospitality";
 import { formatIdr } from "@/lib/entitlements";
 import { useLocale } from "@/lib/i18n";
 import type { Site } from "@/lib/workspace";
@@ -78,9 +79,10 @@ export function DirectBookingPanel({
 }) {
   const { locale, t } = useLocale();
   const [subTab, setSubTab] = useState<SubTab>("units");
-  const [orgSlug, setOrgSlug] = useState("hone-hospitality");
-  const [units, setUnits] = useState<BookingUnit[]>([]);
-  const [bookings, setBookings] = useState<DirectBooking[]>([]);
+  const [orgSlug, setOrgSlug] = useState(DEMO_ORG_SLUG);
+  const [units, setUnits] = useState<BookingUnit[]>(() => (demo ? DEMO_BOOKING_UNITS : []));
+  const [bookings, setBookings] = useState<DirectBooking[]>(() => (demo ? DEMO_BOOKINGS : []));
+  const [usingDummy, setUsingDummy] = useState(demo);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -90,6 +92,13 @@ export function DirectBookingPanel({
       fetch("/api/booking/reservations", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
     ])
       .then(([uData, bData]) => {
+        if (uData && !uData.neonConnected) {
+          setUsingDummy(true);
+          setUnits(DEMO_BOOKING_UNITS);
+          setBookings(DEMO_BOOKINGS);
+          setOrgSlug(DEMO_ORG_SLUG);
+          return;
+        }
         if (uData?.units) setUnits(uData.units);
         if (uData?.orgSlug) setOrgSlug(uData.orgSlug);
         if (bData?.bookings) setBookings(bData.bookings);
@@ -99,11 +108,10 @@ export function DirectBookingPanel({
 
   async function addUnit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (demo) return notify(t("Disabled in demo mode.", "Nonaktif di mode demo."));
     const form = e.currentTarget;
     const fd = new FormData(form);
     const body = {
-      unitType: String(fd.get("unitType") ?? "room"),
+      unitType: String(fd.get("unitType") ?? "room") as BookingUnitType,
       name: String(fd.get("name") ?? "").trim(),
       description: String(fd.get("description") ?? "").trim(),
       priceIdr: Number(fd.get("priceIdr")),
@@ -111,6 +119,12 @@ export function DirectBookingPanel({
       totalInventory: Number(fd.get("totalInventory") || 1),
     };
     if (!body.name || !body.priceIdr) return;
+    if (usingDummy) {
+      setUnits((prev) => [{ id: `demo-unit-${Date.now()}`, organizationId: "demo-org", ...body, isActive: true }, ...prev]);
+      form.reset();
+      notify(t("Added to demo catalog (not persisted).", "Ditambahkan ke katalog demo (sementara)."));
+      return;
+    }
 
     setBusy(true);
     try {

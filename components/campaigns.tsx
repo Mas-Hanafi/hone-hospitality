@@ -17,6 +17,7 @@ import {
   type GuestProfile,
   type HospitalityCampaign,
 } from "@/lib/crm-campaigns";
+import { DEMO_CAMPAIGNS, DEMO_GUESTS, DEMO_ORG_SLUG } from "@/lib/demo-hospitality";
 import { useLocale } from "@/lib/i18n";
 import type { Site } from "@/lib/workspace";
 
@@ -30,9 +31,10 @@ export function CampaignsPanel({
   notify: (message: string) => void;
 }) {
   const { locale, t } = useLocale();
-  const [orgSlug, setOrgSlug] = useState("hone-hospitality");
-  const [campaigns, setCampaigns] = useState<HospitalityCampaign[]>([]);
-  const [guests, setGuests] = useState<GuestProfile[]>([]);
+  const [orgSlug, setOrgSlug] = useState(DEMO_ORG_SLUG);
+  const [campaigns, setCampaigns] = useState<HospitalityCampaign[]>(() => (demo ? DEMO_CAMPAIGNS : []));
+  const [guests, setGuests] = useState<GuestProfile[]>(() => (demo ? DEMO_GUESTS : []));
+  const [usingDummy, setUsingDummy] = useState(demo);
   const [busy, setBusy] = useState(false);
 
   const [templateType, setTemplateType] = useState<CampaignTemplateType>("low_season_promo");
@@ -47,7 +49,14 @@ export function CampaignsPanel({
     if (demo) return;
     fetch("/api/campaigns", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { orgSlug?: string; campaigns?: HospitalityCampaign[]; guests?: GuestProfile[] } | null) => {
+      .then((data: { neonConnected?: boolean; orgSlug?: string; campaigns?: HospitalityCampaign[]; guests?: GuestProfile[] } | null) => {
+        if (data && !data.neonConnected) {
+          setUsingDummy(true);
+          setOrgSlug(DEMO_ORG_SLUG);
+          setCampaigns(DEMO_CAMPAIGNS);
+          setGuests(DEMO_GUESTS);
+          return;
+        }
         if (data?.orgSlug) setOrgSlug(data.orgSlug);
         if (data?.campaigns) setCampaigns(data.campaigns);
         if (data?.guests) setGuests(data.guests);
@@ -83,7 +92,29 @@ export function CampaignsPanel({
 
   async function saveCampaign(e: FormEvent) {
     e.preventDefault();
-    if (demo) return notify(t("Disabled in demo mode.", "Nonaktif di mode demo."));
+    if (usingDummy) {
+      setCampaigns((prev) => [
+        {
+          id: `demo-camp-${Date.now()}`,
+          organizationId: "demo-org",
+          name,
+          templateType,
+          channel,
+          targetSegment,
+          subject,
+          messageBody,
+          scheduledAt: scheduledAt || null,
+          status: scheduledAt ? "scheduled" : "draft",
+          recipientsCount: matchedAudience.length,
+          conversionsCount: 0,
+          sentAt: null,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+      notify(t("Demo campaign added (not persisted).", "Kampanye demo ditambahkan (sementara)."));
+      return;
+    }
     setBusy(true);
     try {
       const res = await fetch("/api/campaigns", {

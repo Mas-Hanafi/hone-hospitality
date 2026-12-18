@@ -5,6 +5,7 @@ import { ExternalLink, Plus, RefreshCw, Trash2, Upload, Users } from "lucide-rea
 import { EmptyState, Kpi, PanelHeading } from "@/components/ui";
 import { buildWhatsAppHandoffUrl } from "@/lib/concierge";
 import { GUEST_SEGMENTS, type GuestProfile, type GuestSegment } from "@/lib/crm-campaigns";
+import { DEMO_GUESTS } from "@/lib/demo-hospitality";
 import { formatIdr } from "@/lib/entitlements";
 import { useLocale } from "@/lib/i18n";
 import type { Site } from "@/lib/workspace";
@@ -28,7 +29,8 @@ export function GuestCrmPanel({
   notify: (message: string) => void;
 }) {
   const { locale, t } = useLocale();
-  const [guests, setGuests] = useState<GuestProfile[]>([]);
+  const [guests, setGuests] = useState<GuestProfile[]>(() => (demo ? DEMO_GUESTS : []));
+  const [usingDummy, setUsingDummy] = useState(demo);
   const [segmentFilter, setSegmentFilter] = useState<string>("all");
   const [busy, setBusy] = useState(false);
   const csvRef = useRef<HTMLInputElement>(null);
@@ -37,7 +39,12 @@ export function GuestCrmPanel({
     if (demo) return;
     fetch("/api/crm/guests", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { guests?: GuestProfile[] } | null) => {
+      .then((data: { neonConnected?: boolean; guests?: GuestProfile[] } | null) => {
+        if (data && !data.neonConnected) {
+          setUsingDummy(true);
+          setGuests(DEMO_GUESTS);
+          return;
+        }
         if (data?.guests) setGuests(data.guests);
       })
       .catch(() => {});
@@ -63,9 +70,31 @@ export function GuestCrmPanel({
 
   async function addGuest(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (demo) return notify(t("Disabled in demo mode.", "Nonaktif di mode demo."));
     const form = e.currentTarget;
     const fd = new FormData(form);
+    if (usingDummy) {
+      setGuests((prev) => [
+        {
+          id: `demo-guest-${Date.now()}`,
+          organizationId: "demo-org",
+          fullName: String(fd.get("fullName") ?? "").trim(),
+          email: String(fd.get("email") ?? "").trim() || null,
+          whatsapp: String(fd.get("whatsapp") ?? "").trim() || null,
+          source: "manual",
+          segment: String(fd.get("segment") ?? "leisure") as GuestSegment,
+          tags: [],
+          totalStays: 0,
+          totalSpendIdr: 0,
+          lastStayDate: null,
+          preferences: String(fd.get("preferences") ?? "").trim() || null,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+      form.reset();
+      notify(t("Added to demo Guest CRM (not persisted).", "Ditambahkan ke Guest CRM demo (sementara)."));
+      return;
+    }
     setBusy(true);
     try {
       const res = await fetch("/api/crm/guests", {

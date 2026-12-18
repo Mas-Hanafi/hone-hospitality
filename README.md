@@ -5,98 +5,54 @@
   </picture>
 </p>
 
-# H One SEO Dashboard
+# H One Hospitality (Open-Source Suite)
 
-Formerly "Personal AI SEO Studio"; the documents in `docs/` still use that name.
+An open-source, direct-booking growth suite for boutique hotels, resorts, villas, glamping, and destination parks. Run locally in **zero-config Dummy Data mode** for public demos and evaluation, or connect **Neon Serverless Postgres**, **DOKU Checkout**, **Google Search Console / GA4**, and **WhatsApp Business Cloud API** for production multi-tenant deployments.
 
-A free-first, personal SEO workspace. It runs on your own computer or privately on Vercel: manage websites, keywords, article ideas, and editorial statuses, and see real Google Search Console data for sites you own. No paid services.
+> **Demo & Dummy Data Notice:** Out of the box (without `DATABASE_URL` or in public demo mode), all 5 modules load illustrative fictional dummy data (**Pantai Biru Boutique Resort (Demo)**) so anyone can explore the full platform safely without real customer data or paid services.
 
-> **Important:** The `example.com` site shows illustrative demo metrics. Your own sites only ever show real data synced from Google Search Console ([setup](docs/GOOGLE_SETUP.md)), GA4 Data API, Bing Webmaster Tools (`BING_WEBMASTER_API_KEY`), read-only technical audits, or timestamped backlink CSV imports (explicitly labelled `Observed` vs `Estimated` vs `Manual`). Content briefs and drafts work locally via templates and Markdown, or optionally with `GEMINI_API_KEY` / `OPENAI_API_KEY` (always labelled as AI suggestions and requiring human approval). Do not use the demo numbers as website performance data.
+## 5-in-1 Hospitality Modules Included
 
-**Demo:** https://hone-seo-demo.vercel.app — sample data only, nothing is saved.
+1. **Hospitality SEO (`#hospitality`, `#keywords`, `#content`, `#audit`)** — Guest-intent keyword clusterer (Rooms/Villas, Staycation, Local/Near Me, MICE, Wedding, F&B/Spa, Direct vs OTA risk), JSON-LD Schema Generator & validator (`Resort`/`Hotel`/`LodgingBusiness` + `ReserveAction`, `FAQPage`, `Offer`, `Event`), Local SEO & GBP 10-item weighted scorecard, GSC/GA4/Bing sync, read-only crawler audit, and Markdown Content Studio.
+2. **H One Concierge AI (`#concierge` & `/concierge/demo`)** — Grounded 24/7 property Knowledge Base (zero hallucinated rates), live guest chat simulator, auto-extracted WhatsApp/email leads, embeddable website widget, and Meta WhatsApp Business Cloud API webhook (`/api/concierge/whatsapp/webhook`).
+3. **H One Direct Booking (`#booking` & `/book/demo`)** — Commission-free room, villa, spa, and MICE/wedding catalog, date-overlap availability check, full or 30% DP checkout via DOKU Jokul, auto-confirm webhook (`HONE-BK-*`), and automatic booking link sharing inside Concierge AI.
+4. **H One Guest CRM (`#crm`)** — Unified guest profiles auto-synced from Direct Booking & Concierge AI, CSV import, automatic segmentation (`VIP`, `Repeat Guest`, `Family`, `Corporate/MICE`, `Wedding`, `Leisure`), and 1-click WhatsApp follow-up.
+5. **H One Campaigns (`#campaigns`)** — Ready-to-use hospitality campaign templates (Pre-Arrival, Post-Stay Review, Low-Season Promo, Win-Back), CRM segment targeting, live variable preview (`{{guest_name}}`, `{{property_name}}`, `{{booking_url}}`), and conversion tracking.
 
-## What is included
+## Quick Start (Zero-Config Dummy Data Mode)
 
-- `app/` — Next.js App Router entry and responsive styling.
-- `components/` — workspace UI, shared pieces, and the logo.
-- `lib/workspace.ts` — data types, validation, backup parsing, and CSV import, with tests beside it.
-- `lib/search-console.ts`, `lib/server/` — Search Console sync, Google sign-in, owner login, and SQLite/Turso storage.
-- `docs/GOOGLE_SETUP.md` — how to connect Google Search Console (Indonesian).
-- `docs/DEPLOY_VERCEL.md` — how to put the dashboard online (Indonesian).
-- `docs/PRD.md` — product requirements and acceptance criteria.
-- `docs/SYSTEM_ARCHITECTURE.md` — application and integration architecture.
-- `docs/DATABASE_SCHEMA.md` — proposed relational data model.
-- `docs/IMPLEMENTATION_PLAN.md` — staged engineering backlog.
-- `docs/REFERENCE_LINKS.md` — official technical references checked for this starter.
-- `RUN_WINDOWS.md` — Windows 11 setup instructions.
-- `supabase/migrations/0001_initial_schema.sql` — proposed Supabase Postgres schema with row-level security.
-
-## Requirements
-
-- Node.js **22.18 or newer** (TypeScript tests and scripts without a build step).
-- npm 10+ recommended.
-- Windows 11, macOS, or Linux.
-
-## Run locally
-
-For Windows-specific steps, see [`RUN_WINDOWS.md`](RUN_WINDOWS.md).
-
-1. Extract this folder.
-2. Open the folder in VS Code (or your preferred editor).
-3. Open a terminal in the project root.
-4. Run:
+Requirements: **Node.js 22.18+**
 
 ```bash
+git clone <your-repo-url>
+cd hone-hospitality
 npm install
 npm run dev
 ```
 
-5. Open `http://localhost:3000`.
+Open in your browser:
+- **Dashboard:** `http://localhost:3000`
+- **Product Landing Page:** `http://localhost:3000/landing`
+- **Public Concierge Widget (Dummy Demo):** `http://localhost:3000/concierge/demo`
+- **Public Direct Booking Page (Dummy Demo):** `http://localhost:3000/book/demo`
 
-If PowerShell blocks `npm`, use a terminal profile that permits local development scripts or run the commands from Git Bash / Windows Terminal.
+## Optional Production Integrations (`.env.local`)
 
-## First test
+Copy `.env.example` to `.env.local` only when you want live persistence and payments:
 
-1. Open **Websites** and add a website you own or are authorised to manage.
-2. Open **Keywords** and add 3–5 target keywords.
-3. Open **Content** and create an article idea.
-4. Change its status through Idea → Research → Draft → Review → Ready → Published as work progresses.
-5. Open **Calendar** to inspect its due date.
-6. Use **Download backup** to download your workspace JSON, and **Settings → Restore backup** to load it again.
-7. Switch between **EN (US)** (default) and **ID** anytime from the bottom of the sidebar.
+- **Neon Serverless Postgres (`DATABASE_URL`):** Run `npm run db:migrate` to apply all 4 multi-tenant SQL migrations (`db/migrations/0001..0004`, 16 tables with strict RLS).
+- **DOKU Checkout (`DOKU_ENV`, `DOKU_CLIENT_ID`, `DOKU_SECRET_KEY`, `APP_BASE_URL`):** Powers SaaS tier upgrades and Direct Booking payments (`POST /api/billing/checkout`, webhook `POST /api/billing/doku/webhook`).
+- **Google Search Console & GA4 (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`):** See [`docs/GOOGLE_SETUP.md`](docs/GOOGLE_SETUP.md).
+- **WhatsApp Business Cloud API (`WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`):** Connects `GET/POST /api/concierge/whatsapp/webhook`.
 
-Keywords and articles belong to the active website. **Impor CSV** accepts the columns Keyword, Intent, Cluster, and Priority, or a Search Console query export (only the query text is imported).
+## Testing & Verification
 
-The `example.com` entry is a demo. Add your own site, then connect it in **Pengaturan**.
-
-## Data storage and backup
-
-Everything (websites, keywords, articles, Search Console data, and the encrypted Google token) lives in one SQLite database: `data/seo.db` on this computer, or Turso when `TURSO_DATABASE_URL` is set.
-
-- The JSON backup covers websites, keywords, and articles. To back up the rest, copy `data/` while the server is stopped.
-- Data that older versions kept in the browser moves to the database the first time the dashboard opens. The browser copy is left as it was.
-- With `npm run dev` on `localhost` there is no login and the server only accepts connections from this computer. A production build (`npm start`, Vercel or any other host) always asks for login, and only the Google account in `OWNER_EMAIL` can sign in.
-
-To put it online, see [`docs/DEPLOY_VERCEL.md`](docs/DEPLOY_VERCEL.md) (Indonesian).
-
-## Cost policy
-
-The project is designed around free tiers, not a promise that every service will always be free. The local MVP costs nothing beyond the computer and internet connection. Google API use has quotas; Supabase Free may pause inactive projects; and Vercel Hobby is restricted to personal/non-commercial use under Vercel's terms. Review provider terms before using the app for commercial work.
-
-## Current scope boundaries
-
-Not implemented yet (by design / non-goals):
-
-- Paid keyword search volume / difficulty providers.
-- Automatic backlink exchange or bulk link creation.
-- Automatic CMS publishing.
-
-Human editorial approval remains mandatory across content, AI suggestions, and weekly task proposals.
-
-## Recommended next action
-
-All planned phases (Phase 0 through Phase 5) in `docs/IMPLEMENTATION_PLAN.md` are implemented. Start locally with `npm run dev` or deploy privately via `docs/DEPLOY_VERCEL.md`.
+```bash
+npm test      # 75 unit tests across SEO, Hospitality, DOKU, Entitlements, Concierge, Booking, CRM & Campaigns
+npm run lint  # ESLint (0 warnings/errors)
+npm run build # Next.js 16 production build
+```
 
 ## License
 
-MIT, see [`LICENSE`](LICENSE). The H'ONE name and logo are not covered by the licence.
+MIT — see [`LICENSE`](LICENSE).

@@ -8,6 +8,7 @@ import { EmptyState, Kpi, PanelHeading } from "@/components/ui";
 import {
   buildWhatsAppHandoffUrl,
   buildWidgetEmbedCode,
+  composeConciergeReply,
   KB_CATEGORIES,
   LEAD_STATUSES,
   type ConciergeLead,
@@ -15,6 +16,7 @@ import {
   type KbItem,
   type LeadStatus,
 } from "@/lib/concierge";
+import { DEMO_CONCIERGE_LEADS, DEMO_KB_ITEMS, DEMO_ORG_SLUG } from "@/lib/demo-hospitality";
 import { useLocale } from "@/lib/i18n";
 import type { Site } from "@/lib/workspace";
 
@@ -66,9 +68,10 @@ export function ConciergeAiPanel({
 }) {
   const { locale, t } = useLocale();
   const [subTab, setSubTab] = useState<SubTab>("kb");
-  const [orgSlug, setOrgSlug] = useState("hone-hospitality");
-  const [kbItems, setKbItems] = useState<KbItem[]>([]);
-  const [leads, setLeads] = useState<ConciergeLead[]>([]);
+  const [orgSlug, setOrgSlug] = useState(DEMO_ORG_SLUG);
+  const [kbItems, setKbItems] = useState<KbItem[]>(() => (demo ? DEMO_KB_ITEMS : []));
+  const [leads, setLeads] = useState<ConciergeLead[]>(() => (demo ? DEMO_CONCIERGE_LEADS : []));
+  const [usingDummy, setUsingDummy] = useState(demo);
   const [busy, setBusy] = useState(false);
 
   const [chatInput, setChatInput] = useState("");
@@ -90,6 +93,13 @@ export function ConciergeAiPanel({
       fetch("/api/concierge/leads", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
     ])
       .then(([kbData, leadData]) => {
+        if (kbData && !kbData.neonConnected) {
+          setUsingDummy(true);
+          setKbItems(DEMO_KB_ITEMS);
+          setLeads(DEMO_CONCIERGE_LEADS);
+          setOrgSlug(DEMO_ORG_SLUG);
+          return;
+        }
         if (kbData?.items) setKbItems(kbData.items);
         if (kbData?.orgSlug) setOrgSlug(kbData.orgSlug);
         if (leadData?.leads) setLeads(leadData.leads);
@@ -99,13 +109,18 @@ export function ConciergeAiPanel({
 
   async function addKb(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (demo) return notify(t("Knowledge Base editing is disabled in demo mode.", "Edit Knowledge Base nonaktif di mode demo."));
     const form = e.currentTarget;
     const fd = new FormData(form);
-    const category = String(fd.get("category") ?? "faq");
+    const category = String(fd.get("category") ?? "faq") as KbCategory;
     const title = String(fd.get("title") ?? "").trim();
     const content = String(fd.get("content") ?? "").trim();
     if (!title || !content) return;
+    if (usingDummy) {
+      setKbItems((prev) => [{ id: `demo-kb-${Date.now()}`, organizationId: "demo-org", category, title, content, isActive: true }, ...prev]);
+      form.reset();
+      notify(t("Added to demo Knowledge Base (not persisted).", "Ditambahkan ke Knowledge Base demo (sementara)."));
+      return;
+    }
 
     setBusy(true);
     try {
@@ -166,6 +181,44 @@ export function ConciergeAiPanel({
     setChatInput("");
     const guestTurn: ChatTurn = { id: `g-${Date.now()}`, role: "guest", text: message };
     setChatLog((prev) => [...prev, guestTurn]);
+    if (usingDummy) {
+      const localRes = composeConciergeReply({
+        message,
+        propertyName: site.name,
+        directBookingUrl: `${typeof window !== "undefined" ? window.location.origin : ""}/book/${orgSlug}`,
+        kbItems,
+      });
+      setChatLog((prev) => [
+        ...prev,
+        {
+          id: `c-${Date.now()}`,
+          role: "concierge",
+          text: localRes.reply,
+          matchedTitles: localRes.matchedTitles,
+          needsHandoff: localRes.signals.needsHandoff,
+        },
+      ]);
+      if (localRes.signals.contact) {
+        setLeads((prev) => [
+          {
+            id: `demo-lead-${Date.now()}`,
+            organizationId: "demo-org",
+            guestName: "Tamu Demo",
+            guestContact: localRes.signals.contact!,
+            checkInDate: localRes.signals.dateHint,
+            guestsCount: localRes.signals.guestsCount,
+            inquirySummary: message,
+            channel: "simulator",
+            status: "new",
+            needsHandoff: localRes.signals.needsHandoff,
+            createdAt: new Date().toISOString(),
+          },
+          ...prev,
+        ]);
+        notify(t("Demo guest lead captured to Lead Inbox!", "Lead tamu demo masuk ke Lead Inbox!"));
+      }
+      return;
+    }
     setBusy(true);
     try {
       const res = await fetch("/api/concierge/chat", {

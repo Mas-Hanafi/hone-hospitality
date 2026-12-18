@@ -1,4 +1,5 @@
 import { composeConciergeReply } from "@/lib/concierge";
+import { DEMO_KB_ITEMS, DEMO_ORG_SLUG, DEMO_PROPERTY_NAME } from "@/lib/demo-hospitality";
 import { createConciergeLead, findPublicOrgBySlug, listKbItems } from "@/lib/server/concierge-db";
 
 export async function GET(
@@ -6,6 +7,12 @@ export async function GET(
   context: { params: Promise<{ orgSlug: string }> }
 ) {
   const { orgSlug } = await context.params;
+  if (orgSlug === DEMO_ORG_SLUG) {
+    return Response.json(
+      { name: DEMO_PROPERTY_NAME, slug: DEMO_ORG_SLUG, directBookingUrl: "/book/demo" },
+      { headers: { "cache-control": "no-store" } }
+    );
+  }
   const org = await findPublicOrgBySlug(orgSlug);
   if (!org) {
     return Response.json({ error: "Concierge tidak ditemukan." }, { status: 404 });
@@ -25,11 +32,6 @@ export async function POST(
   context: { params: Promise<{ orgSlug: string }> }
 ) {
   const { orgSlug } = await context.params;
-  const org = await findPublicOrgBySlug(orgSlug);
-  if (!org) {
-    return Response.json({ error: "Concierge tidak ditemukan." }, { status: 404 });
-  }
-
   const body = (await request.json().catch(() => null)) as {
     message?: string;
     guestName?: string;
@@ -38,6 +40,29 @@ export async function POST(
   const message = (body?.message ?? "").trim().slice(0, 1000);
   if (!message) {
     return Response.json({ error: "Pesan tidak boleh kosong." }, { status: 400 });
+  }
+
+  if (orgSlug === DEMO_ORG_SLUG) {
+    const result = composeConciergeReply({
+      message,
+      propertyName: DEMO_PROPERTY_NAME,
+      directBookingUrl: "/book/demo",
+      kbItems: DEMO_KB_ITEMS,
+    });
+    return Response.json(
+      {
+        reply: result.reply,
+        grounded: result.grounded,
+        needsHandoff: result.signals.needsHandoff,
+        leadCaptured: Boolean(result.signals.contact),
+      },
+      { headers: { "cache-control": "no-store" } }
+    );
+  }
+
+  const org = await findPublicOrgBySlug(orgSlug);
+  if (!org) {
+    return Response.json({ error: "Concierge tidak ditemukan." }, { status: 404 });
   }
 
   const kbItems = await listKbItems(org.id);
