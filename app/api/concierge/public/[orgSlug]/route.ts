@@ -1,6 +1,7 @@
 import { composeConciergeReply } from "@/lib/concierge";
 import { DEMO_KB_ITEMS, DEMO_ORG_SLUG, DEMO_PROPERTY_NAME } from "@/lib/demo-hospitality";
 import { createConciergeLead, findPublicOrgBySlug, listKbItems } from "@/lib/server/concierge-db";
+import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit";
 
 export async function GET(
   _request: Request,
@@ -32,6 +33,13 @@ export async function POST(
   context: { params: Promise<{ orgSlug: string }> }
 ) {
   const { orgSlug } = await context.params;
+  const rl = checkRateLimit({ key: `concierge:${orgSlug}:${getClientIp(request)}`, limit: 20, windowMs: 60_000 });
+  if (!rl.allowed) {
+    return Response.json(
+      { error: "Terlalu banyak pesan dalam 1 menit. Silakan tunggu sebentar." },
+      { status: 429, headers: { "retry-after": String(rl.retryAfterSeconds) } }
+    );
+  }
   const body = (await request.json().catch(() => null)) as {
     message?: string;
     guestName?: string;
