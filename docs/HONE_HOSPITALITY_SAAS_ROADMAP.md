@@ -1,6 +1,6 @@
 # H One Hospitality — SaaS Product Roadmap & Schedule
 
-> **Status:** Active (Fase 1, 2 & 3 live di Vercel; siap masuk Fase 4 Guest CRM)  
+> **Status:** Complete v1 Suite (Tahap 0 + Fase 1–5 seluruhnya LIVE di Neon Postgres & Vercel Production)  
 > **Updated:** 2026-12-18  
 > **Konvensi coret:** Item selesai ditandai `- [x] ~~Nama item~~ (YYYY-MM-DD)`  
 > **Brand:** Wajib pakai kit H'ONE (`hone-brand`), salin aset ke repo (jangan link eksternal).  
@@ -17,8 +17,8 @@ Produk dibangun sebagai **ekosistem SaaS H One Hospitality** (multi-tenant, diju
 | **Fase 1 (Aktif)** | #3 | **H One SEO (Hospitality Edition)** | #8 SEO Toolkit SaaS | Codebase `H One SEO Dashboard` sudah ada → paling cepat jadi SaaS pertama (*wedge product*) + sekaligus bangun fondasi multi-tenant & billing H One | `[~]` In Progress (Tahap 0 & Modul 1.2 selesai) |
 | **Fase 2 (Selesai)** | #1 | **H One Concierge AI** | #20 AI Chatbot Builder | Tangkap trafik dari SEO/WA/web → ubah pertanyaan tamu 24/7 jadi lead booking; nilai jual SaaS paling mudah dipahami owner hotel | `[x]` Selesai & Deploy Vercel (KB, Simulator, Lead Inbox, Public Widget, WA Webhook) |
 | **Fase 3 (Selesai)** | #2 | **H One Direct Booking** | #12 Appointment Booking SaaS | Tutup funnel jadi transaksi langsung (kamar/vila/spa/MICE/wedding) → potong komisi OTA 15–25% | `[x]` Selesai & Deploy Vercel (Katalog, Cek Ketersediaan, Checkout DOKU Full/DP 30%, `/book/[orgSlug]`, Integrasi Concierge AI) |
-| **Fase 4** | #4 | **H One Guest CRM** | #7 CRM for Small Business | Simpan profil tamu, riwayat stay, preferensi, segmen repeat guest dari data Chatbot + Booking | `[ ]` Backlog |
-| **Fase 5** | #5 | **H One Campaigns** | #5 Email/WA Marketing SaaS | Promo musiman, pre-arrival upsell, win-back; butuh data segmen dari Fase 4 | `[ ]` Backlog |
+| **Fase 4 (Selesai)** | #4 | **H One Guest CRM** | #7 CRM for Small Business | Simpan profil tamu, riwayat stay, preferensi, segmen repeat guest dari data Chatbot + Booking | `[x]` Selesai & Deploy Vercel (Sync otomatis Booking + Concierge, Import CSV, 6 Segmen, WA 1-klik) |
+| **Fase 5 (Selesai)** | #5 | **H One Campaigns** | #5 Email/WA Marketing SaaS | Promo musiman, pre-arrival upsell, win-back; butuh data segmen dari Fase 4 | `[x]` Selesai & Deploy Vercel (4 Template Hospitality, Target Segmen CRM, Jadwal, Broadcast WA & Tracking Konversi) |
 
 ---
 
@@ -76,14 +76,14 @@ Target: 3–4 minggu.
 ---
 
 ### Fase 4 — H One Guest CRM
-- [ ] **4.1 Profil Tamu Terpusat** (gabung data Chatbot + Booking + import CSV).
-- [ ] **4.2 Tagging & Segmentasi** (VIP, repeat guest, family, corporate/MICE, wedding).
+- [x] ~~**4.1 Profil Tamu Terpusat** — Tabel Neon `guests` + RLS (`db/migrations/0004_hone_crm_campaigns.sql`), auto-sync 1-klik dari Direct Booking & Concierge Leads, impor CSV (`lib/crm-campaigns.ts`, `lib/server/crm-campaigns-db.ts`), dan API `/api/crm/guests`~~ (2026-12-18)
+- [x] ~~**4.2 Tagging & Segmentasi** — Auto-segmentasi (`VIP`, `Repeat Guest`, `Family`, `Corporate/MICE`, `Wedding`, `Leisure`), filter segmen, & tab **Guest CRM** (`components/guest-crm.tsx`)~~ (2026-12-18)
 
 ---
 
 ### Fase 5 — H One Campaigns (Email & WA Marketing)
-- [ ] **5.1 Template Kampanye Hospitality** (pre-arrival, post-stay review, promo low season, win-back).
-- [ ] **5.2 Broadcast Terjadwal & Tracking Konversi**.
+- [x] ~~**5.1 Template Kampanye Hospitality** — 4 template siap pakai (Pre-Arrival, Post-Stay Review, Promo Low Season, Win-Back) dengan variabel `{{guest_name}}`, `{{property_name}}`, `{{booking_url}}`~~ (2026-12-18)
+- [x] ~~**5.2 Broadcast Terjadwal & Tracking Konversi** — Tabel Neon `campaigns` + RLS, API `/api/campaigns`, tab **Campaigns** (`components/campaigns.tsx`), target segmen CRM, broadcast WA, & tracking konversi booking~~ (2026-12-18)
 
 ---
 
@@ -101,3 +101,4 @@ Target: 3–4 minggu.
 - **2026-12-17:** Fase 2 (2.1–2.3) **H One Concierge AI** selesai — migrasi Neon `0002_hone_concierge_ai.sql` live (12 tabel), engine `lib/concierge.ts` + `lib/concierge.test.ts`, API `/api/concierge/{kb,chat,leads}`, dan tab **Concierge AI** (`components/concierge-ai.tsx`); 68/68 test, lint & build 33/33 routes lolos.
 - **2026-12-18:** Fase 2.4 selesai — Public Widget `/concierge/[orgSlug]` + `/api/concierge/public/[orgSlug]` + WhatsApp Business Cloud API webhook `/api/concierge/whatsapp/webhook` (69/69 test, lint & build 34/34 routes lolos) & deploy LIVE ke Vercel Production.
 - **2026-12-18:** Fase 3 (3.1–3.3) **H One Direct Booking** selesai — migrasi Neon `0003_hone_direct_booking.sql` live (14 tabel), engine `lib/booking.ts` + `lib/booking.test.ts`, API `/api/booking/{units,reservations,public/[orgSlug]}`, auto-confirm DOKU webhook `HONE-BK-*`, halaman tamu `/book/[orgSlug]`, tab **Direct Booking**, & integrasi link booking otomatis di Concierge AI (72/72 test, lint & build 36/36 routes lolos) & deploy LIVE ke Vercel.
+- **2026-12-18:** Fase 4 (**H One Guest CRM**) & Fase 5 (**H One Campaigns**) selesai penuh — migrasi Neon `0004_hone_crm_campaigns.sql` live (16 tabel), engine `lib/crm-campaigns.ts` + `lib/crm-campaigns.test.ts`, API `/api/crm/guests` & `/api/campaigns`, tab **Guest CRM** & **Campaigns**, update `/landing` (seluruh 5 produk aktif); 75/75 test, lint & build 38/38 routes lolos & deploy LIVE ke Vercel Production.

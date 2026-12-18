@@ -31,28 +31,28 @@ const SUITE_ROADMAP = [
     active: true,
   },
   {
-    step: "Fase 2 · Berikutnya",
+    step: "Fase 2 · Tersedia",
     name: "H One Concierge AI",
     desc: "Chatbot tamu 24/7 di WhatsApp & website untuk ubah pertanyaan jadi lead.",
-    active: false,
+    active: true,
   },
   {
-    step: "Fase 3 · Roadmap",
+    step: "Fase 3 · Tersedia",
     name: "H One Direct Booking",
     desc: "Reservasi kamar, vila, spa, dan paket MICE/wedding langsung via DOKU.",
-    active: false,
+    active: true,
   },
   {
-    step: "Fase 4 · Roadmap",
+    step: "Fase 4 · Tersedia",
     name: "H One Guest CRM",
-    desc: "Profil tamu, riwayat menginap, preferensi, dan segmen repeat guest.",
-    active: false,
+    desc: "Profil tamu terpusat, riwayat menginap, preferensi, dan segmen VIP/repeat.",
+    active: true,
   },
   {
-    step: "Fase 5 · Roadmap",
+    step: "Fase 5 · Tersedia",
     name: "H One Campaigns",
-    desc: "Broadcast WA/email untuk promo low season, pre-arrival upsell, dan win-back.",
-    active: false,
+    desc: "Broadcast WA/email untuk pre-arrival, post-stay review, promo, dan win-back.",
+    active: true,
   },
 ];
 
