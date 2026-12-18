@@ -10,6 +10,66 @@ import {
 } from "../concierge.ts";
 import { getNeonSql, isNeonConfigured } from "./neon.ts";
 
+export type PublicConciergeOrg = {
+  id: string;
+  name: string;
+  slug: string;
+  directBookingUrl: string | null;
+  whatsappNumber: string | null;
+};
+
+export async function findPublicOrgBySlug(slug: string): Promise<PublicConciergeOrg | null> {
+  if (!isNeonConfigured()) return null;
+  const clean = slug.trim().toLowerCase();
+  if (!clean) return null;
+  const sql = getNeonSql();
+  const rows = await sql`
+    SELECT
+      o.id,
+      o.name,
+      o.slug,
+      (SELECT p.direct_booking_url FROM public.properties p WHERE p.organization_id = o.id AND p.direct_booking_url IS NOT NULL ORDER BY p.created_at ASC LIMIT 1) AS direct_booking_url,
+      (SELECT p.whatsapp_number FROM public.properties p WHERE p.organization_id = o.id AND p.whatsapp_number IS NOT NULL ORDER BY p.created_at ASC LIMIT 1) AS whatsapp_number
+    FROM public.organizations o
+    WHERE o.slug = ${clean}
+    LIMIT 1
+  `;
+  if (!rows.length) return null;
+  const r = rows[0];
+  return {
+    id: String(r.id),
+    name: String(r.name),
+    slug: String(r.slug),
+    directBookingUrl: r.direct_booking_url ? String(r.direct_booking_url) : null,
+    whatsappNumber: r.whatsapp_number ? String(r.whatsapp_number) : null,
+  };
+}
+
+export async function findFirstPublicOrg(): Promise<PublicConciergeOrg | null> {
+  if (!isNeonConfigured()) return null;
+  const sql = getNeonSql();
+  const rows = await sql`
+    SELECT
+      o.id,
+      o.name,
+      o.slug,
+      (SELECT p.direct_booking_url FROM public.properties p WHERE p.organization_id = o.id AND p.direct_booking_url IS NOT NULL ORDER BY p.created_at ASC LIMIT 1) AS direct_booking_url,
+      (SELECT p.whatsapp_number FROM public.properties p WHERE p.organization_id = o.id AND p.whatsapp_number IS NOT NULL ORDER BY p.created_at ASC LIMIT 1) AS whatsapp_number
+    FROM public.organizations o
+    ORDER BY o.created_at ASC
+    LIMIT 1
+  `;
+  if (!rows.length) return null;
+  const r = rows[0];
+  return {
+    id: String(r.id),
+    name: String(r.name),
+    slug: String(r.slug),
+    directBookingUrl: r.direct_booking_url ? String(r.direct_booking_url) : null,
+    whatsappNumber: r.whatsapp_number ? String(r.whatsapp_number) : null,
+  };
+}
+
 export async function listKbItems(organizationId: string): Promise<KbItem[]> {
   if (!isNeonConfigured()) return [];
   const sql = getNeonSql();

@@ -202,3 +202,53 @@ export function buildWidgetEmbedCode(baseUrl: string, orgSlug: string): string {
   const cleanBase = baseUrl.replace(/\/$/, "");
   return `<!-- H One Concierge AI Widget -->\n<iframe src="${cleanBase}/concierge/${orgSlug}" title="H One Concierge AI" style="position:fixed;bottom:20px;right:20px;width:360px;height:520px;border:1px solid #d4dce8;border-radius:14px;box-shadow:0 16px 40px rgba(20,34,58,.18);z-index:9999;" loading="lazy"></iframe>`;
 }
+
+export type IncomingWhatsAppMessage = {
+  from: string;
+  senderName: string;
+  text: string;
+  phoneNumberId?: string;
+};
+
+/**
+ * Extracts text messages from a Meta WhatsApp Business Cloud API webhook payload.
+ */
+export function parseWhatsAppWebhook(payload: unknown): IncomingWhatsAppMessage[] {
+  if (!payload || typeof payload !== "object") return [];
+  const entries = (payload as { entry?: unknown[] }).entry;
+  if (!Array.isArray(entries)) return [];
+
+  const results: IncomingWhatsAppMessage[] = [];
+  for (const entry of entries) {
+    const changes = (entry as { changes?: unknown[] })?.changes;
+    if (!Array.isArray(changes)) continue;
+    for (const change of changes) {
+      const value = (change as { value?: Record<string, unknown> })?.value;
+      if (!value || typeof value !== "object") continue;
+      const phoneNumberId =
+        typeof (value.metadata as { phone_number_id?: unknown } | undefined)?.phone_number_id === "string"
+          ? (value.metadata as { phone_number_id: string }).phone_number_id
+          : undefined;
+
+      const contacts = Array.isArray(value.contacts) ? value.contacts : [];
+      const contactName =
+        typeof (contacts[0] as { profile?: { name?: unknown } } | undefined)?.profile?.name === "string"
+          ? (contacts[0] as { profile: { name: string } }).profile.name
+          : "Tamu WhatsApp";
+
+      const messages = Array.isArray(value.messages) ? value.messages : [];
+      for (const msg of messages) {
+        const m = msg as { from?: unknown; type?: unknown; text?: { body?: unknown } };
+        if (m.type === "text" && typeof m.from === "string" && typeof m.text?.body === "string" && m.text.body.trim()) {
+          results.push({
+            from: m.from.trim(),
+            senderName: contactName,
+            text: m.text.body.trim(),
+            phoneNumberId,
+          });
+        }
+      }
+    }
+  }
+  return results;
+}

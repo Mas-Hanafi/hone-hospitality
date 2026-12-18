@@ -1,7 +1,7 @@
 # H One Hospitality — SaaS Product Roadmap & Schedule
 
-> **Status:** Active (Fase 1 berjalan)  
-> **Updated:** 2026-12-17  
+> **Status:** Active (Fase 1 & Fase 2 live di Vercel; siap masuk Fase 3)  
+> **Updated:** 2026-12-18  
 > **Konvensi coret:** Item selesai ditandai `- [x] ~~Nama item~~ (YYYY-MM-DD)`  
 > **Brand:** Wajib pakai kit H'ONE (`hone-brand`), salin aset ke repo (jangan link eksternal).  
 > **Spec Fase 0:** `docs/HONE_SAAS_PHASE0_SPEC.md`
@@ -15,7 +15,7 @@ Produk dibangun sebagai **ekosistem SaaS H One Hospitality** (multi-tenant, diju
 | Urutan Bangun | Rank Potensi | Produk H One SaaS | Sumber Ide | Alasan Urutan | Status |
 |---|---|---|---|---|---|
 | **Fase 1 (Aktif)** | #3 | **H One SEO (Hospitality Edition)** | #8 SEO Toolkit SaaS | Codebase `H One SEO Dashboard` sudah ada → paling cepat jadi SaaS pertama (*wedge product*) + sekaligus bangun fondasi multi-tenant & billing H One | `[~]` In Progress (Tahap 0 & Modul 1.2 selesai) |
-| **Fase 2 (Aktif)** | #1 | **H One Concierge AI** | #20 AI Chatbot Builder | Tangkap trafik dari SEO/WA/web → ubah pertanyaan tamu 24/7 jadi lead booking; nilai jual SaaS paling mudah dipahami owner hotel | `[x]` Core MVP selesai (KB + Simulator + Lead Inbox + Embed di Neon) |
+| **Fase 2 (Selesai)** | #1 | **H One Concierge AI** | #20 AI Chatbot Builder | Tangkap trafik dari SEO/WA/web → ubah pertanyaan tamu 24/7 jadi lead booking; nilai jual SaaS paling mudah dipahami owner hotel | `[x]` Selesai & Deploy Vercel (KB, Simulator, Lead Inbox, Public Widget, WA Webhook) |
 | **Fase 3** | #2 | **H One Direct Booking** | #12 Appointment Booking SaaS | Tutup funnel jadi transaksi langsung (kamar/vila/spa/MICE/wedding) → potong komisi OTA 15–25% | `[ ]` Backlog |
 | **Fase 4** | #4 | **H One Guest CRM** | #7 CRM for Small Business | Simpan profil tamu, riwayat stay, preferensi, segmen repeat guest dari data Chatbot + Booking | `[ ]` Backlog |
 | **Fase 5** | #5 | **H One Campaigns** | #5 Email/WA Marketing SaaS | Promo musiman, pre-arrival upsell, win-back; butuh data segmen dari Fase 4 | `[ ]` Backlog |
@@ -64,7 +64,7 @@ Target: 3–4 minggu.
 - [x] ~~**2.1 Knowledge Base per Properti** — Tabel Neon `concierge_kb_items` + RLS (`db/migrations/0002_hone_concierge_ai.sql`), CRUD `/api/concierge/kb`, dan UI input rate card/FAQ/fasilitas/promo/SOP (`components/concierge-ai.tsx`)~~ (2026-12-17)
 - [x] ~~**2.2 Simulator Chat 24/7 + Embed Widget Web & Handoff WA** — Engine KB retrieval grounded (`lib/concierge.ts`, `lib/concierge.test.ts`), `/api/concierge/chat`, kode embed iframe widget, dan tombol handoff `wa.me` 1-klik~~ (2026-12-17)
 - [x] ~~**2.3 Lead Capture & Handover** — Tabel Neon `concierge_leads` + RLS, auto-extract kontak WA/email + tanggal + jumlah tamu + flag handoff, serta Lead Inbox (`/api/concierge/leads`)~~ (2026-12-17)
-- [ ] **2.4 Public Widget Route (`/concierge/[orgSlug]`) & WhatsApp Business API Webhook** — Halaman widget publik tanpa login + webhook Meta Cloud API live.
+- [x] ~~**2.4 Public Widget Route (`/concierge/[orgSlug]`) & WhatsApp Business API Webhook** — Halaman widget publik tanpa login (`app/concierge/[orgSlug]/page.tsx`, `components/concierge-widget.tsx`, `/api/concierge/public/[orgSlug]`) + webhook Meta Cloud API (`/api/concierge/whatsapp/webhook`) + deploy Vercel~~ (2026-12-18)
 
 ---
 
@@ -99,3 +99,4 @@ Target: 3–4 minggu.
 - **2026-12-17:** Landing page produk H One SEO (Hospitality Edition) selesai di `/landing` (`app/landing/page.tsx`, `app/landing/landing.css`); 64/64 test, lint & build 30/30 routes (static prerendered) lolos.
 - **2026-12-17:** Rebrand ke **H One Hospitality** (`brand.tsx`, `layout.tsx`, `/landing`, `lib/doku.ts`), fix duplicate org race & `/ bln` nowrap, sync 5 env Neon+DOKU ke Vercel Production, dan deploy LIVE ke `https://hone-seo-dashboard.vercel.app`.
 - **2026-12-17:** Fase 2 (2.1–2.3) **H One Concierge AI** selesai — migrasi Neon `0002_hone_concierge_ai.sql` live (12 tabel), engine `lib/concierge.ts` + `lib/concierge.test.ts`, API `/api/concierge/{kb,chat,leads}`, dan tab **Concierge AI** (`components/concierge-ai.tsx`); 68/68 test, lint & build 33/33 routes lolos.
+- **2026-12-18:** Fase 2.4 selesai — Public Widget `/concierge/[orgSlug]` + `/api/concierge/public/[orgSlug]` + WhatsApp Business Cloud API webhook `/api/concierge/whatsapp/webhook` (69/69 test, lint & build 34/34 routes lolos) & deploy LIVE ke Vercel Production.

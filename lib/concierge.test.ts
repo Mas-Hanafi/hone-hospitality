@@ -5,6 +5,7 @@ import {
   buildWidgetEmbedCode,
   composeConciergeReply,
   extractLeadSignals,
+  parseWhatsAppWebhook,
   searchKnowledgeBase,
   type KbItem,
 } from "./concierge.ts";
@@ -76,5 +77,28 @@ describe("H One Concierge AI engine", () => {
 
     const embed = buildWidgetEmbedCode("https://hone-seo-dashboard.vercel.app/", "drini-park");
     assert.ok(embed.includes("https://hone-seo-dashboard.vercel.app/concierge/drini-park"));
+  });
+
+  it("parses Meta WhatsApp Business Cloud API text webhook payloads", () => {
+    const msgs = parseWhatsAppWebhook({
+      entry: [
+        {
+          changes: [
+            {
+              value: {
+                metadata: { phone_number_id: "123456789" },
+                contacts: [{ profile: { name: "Budi Santoso" } }],
+                messages: [{ from: "6281234567890", type: "text", text: { body: "Harga villa weekend?" } }],
+              },
+            },
+          ],
+        },
+      ],
+    });
+    assert.equal(msgs.length, 1);
+    assert.equal(msgs[0].from, "6281234567890");
+    assert.equal(msgs[0].senderName, "Budi Santoso");
+    assert.equal(msgs[0].text, "Harga villa weekend?");
+    assert.equal(msgs[0].phoneNumberId, "123456789");
   });
 });

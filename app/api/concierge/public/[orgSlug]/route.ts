@@ -1,0 +1,76 @@
+import { composeConciergeReply } from "@/lib/concierge";
+import { createConciergeLead, findPublicOrgBySlug, listKbItems } from "@/lib/server/concierge-db";
+
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ orgSlug: string }> }
+) {
+  const { orgSlug } = await context.params;
+  const org = await findPublicOrgBySlug(orgSlug);
+  if (!org) {
+    return Response.json({ error: "Concierge tidak ditemukan." }, { status: 404 });
+  }
+  return Response.json(
+    {
+      name: org.name,
+      slug: org.slug,
+      directBookingUrl: org.directBookingUrl,
+    },
+    { headers: { "cache-control": "no-store" } }
+  );
+}
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ orgSlug: string }> }
+) {
+  const { orgSlug } = await context.params;
+  const org = await findPublicOrgBySlug(orgSlug);
+  if (!org) {
+    return Response.json({ error: "Concierge tidak ditemukan." }, { status: 404 });
+  }
+
+  const body = (await request.json().catch(() => null)) as {
+    message?: string;
+    guestName?: string;
+  } | null;
+
+  const message = (body?.message ?? "").trim().slice(0, 1000);
+  if (!message) {
+    return Response.json({ error: "Pesan tidak boleh kosong." }, { status: 400 });
+  }
+
+  const kbItems = await listKbItems(org.id);
+  const result = composeConciergeReply({
+    message,
+    propertyName: org.name,
+    directBookingUrl: org.directBookingUrl ?? undefined,
+    whatsappNumber: org.whatsappNumber ?? undefined,
+    kbItems,
+  });
+
+  let leadCaptured = false;
+  if (result.signals.contact) {
+    await createConciergeLead({
+      organizationId: org.id,
+      guestName: body?.guestName?.trim() || "Tamu Website",
+      guestContact: result.signals.contact,
+      checkInDate: result.signals.dateHint,
+      guestsCount: result.signals.guestsCount,
+      inquirySummary: message,
+      channel: "web_widget",
+      needsHandoff: result.signals.needsHandoff,
+    });
+    leadCaptured = true;
+  }
+
+  return Response.json(
+    {
+      reply: result.reply,
+      grounded: result.grounded,
+      needsHandoff: result.signals.needsHandoff,
+      leadCaptured,
+    },
+    { headers: { "cache-control": "no-store" } }
+  );
+}
